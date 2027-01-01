@@ -141,10 +141,11 @@ to be piped into other tooling.
 
 - **It reports one cause — the earliest broken stage.** Later stages are
   `skipped`, not separately diagnosed.
-- **An nftables match is reported at `likely`.** It comes from reading the
-  static ruleset. `--trace` (live per-packet confirmation) is not wired yet; it
-  currently only sweeps away trace tables a crashed run may have left behind, and
-  `pathwhy` otherwise changes no system state.
+- **Without `--trace`, an nftables match is reported at `likely`** (read from the
+  static ruleset). `--trace` confirms it against a live `nft monitor trace` of the
+  probe packet and upgrades it to `confirmed`; that is the only path that touches
+  system state, and the mark-only trace table it creates is removed on every exit,
+  including SIGINT/SIGTERM.
 - **`snapshot` / `diff` are not implemented yet.**
 - **MTU probing needs ICMP.** If ICMP is filtered end-to-end the MTU stage is
   `unknown`, never a guess.

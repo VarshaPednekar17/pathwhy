@@ -9,11 +9,14 @@ confident guess.
 
 - **One cause is reported — the earliest broken stage.** Later stages are marked
   `skipped`, not separately diagnosed.
-- **An nftables match is reported at `likely`.** It comes from a static read of
-  `nft -j list ruleset`. Live per-packet confirmation via `--trace` is not wired
-  yet; `--trace` currently only sweeps away trace tables a crashed run may have
-  left behind, and `pathwhy` otherwise changes no system state. See
-  [`deviations.md`](deviations.md) (NFT-TRACE-01).
+- **Without `--trace`, an nftables match is reported at `likely`.** It comes from
+  a static read of `nft -j list ruleset`. `--trace` confirms the match against a
+  live `nft monitor trace` of the probe packet and upgrades it to `confirmed`;
+  that path briefly creates a mark-only trace table (the only system change
+  `pathwhy` ever makes) and deletes it on every exit path, including
+  SIGINT/SIGTERM. Its live kernel behaviour is validated in the VM lab; the
+  parsing and setup are unit-tested. See [`deviations.md`](deviations.md)
+  (NFT-TRACE-01).
 - **A reachable proxy is not diagnosed past.** When an applicable `*_proxy` points
   at a proxy that is reachable, the target beyond it is reported untested
   (`PROXY_TARGET_UNTESTED` warning) rather than probed through the proxy.

@@ -50,6 +50,10 @@ type Options struct {
 	NFT    nft.Checker
 	MTU    mtu.Checker
 
+	// Trace, set only with --trace, confirms a static nftables match against a
+	// live packet trace, upgrading the finding from `likely` to `confirmed`.
+	Trace nft.TraceConfirmer
+
 	Now func() time.Time
 }
 
@@ -212,6 +216,15 @@ func diagnoseDownstream(ctx context.Context, o Options, ev *evidenceBuilder, rep
 		nr := o.NFT.Check(ctx, o.Target.Port)
 		nftEv := addEvidence(ev, nr.Evidence)
 		if nr.Finding != nil {
+			// With --trace, confirm the static match against a live packet trace:
+			// a traced drop/reject upgrades the finding from `likely` to confirmed.
+			if o.Trace != nil {
+				if v, ok := o.Trace.Confirm(ctx, nft.Flow{DstIP: primary, DPort: o.Target.Port}); ok && (v == "drop" || v == "reject") {
+					nr.Finding.Confidence = graph.ConfidenceConfirmed
+					nr.Finding.Suggestion = "remove or amend the matching nftables rule (a live trace confirmed it " + v + "s this flow)"
+					nftEv = append(nftEv, ev.add(graph.EvidenceProbe, "nft-trace", "live trace verdict: "+v))
+				}
+			}
 			stages[graph.StageNFTables] = nr.Stage
 			finalize(rep, stages, nr.Finding, nftEv, graph.StageNFTables, sres, sockEv)
 			return

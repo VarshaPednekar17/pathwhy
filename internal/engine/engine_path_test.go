@@ -29,6 +29,19 @@ type stubMTU struct{ res mtu.Result }
 
 func (s stubMTU) Check(context.Context, string) mtu.Result { return s.res }
 
+// stubTrace is a fake nft TraceConfirmer: it returns a fixed verdict so the
+// confidence upgrade is tested without root or a live nft trace.
+type stubTrace struct {
+	verdict  string
+	captured bool
+	sawFlow  *nft.Flow
+}
+
+func (s *stubTrace) Confirm(_ context.Context, flow nft.Flow) (string, bool) {
+	s.sawFlow = &flow
+	return s.verdict, s.captured
+}
+
 func runPath(t *testing.T, wg wireguard.Dumper, n nft.Checker, m mtu.Checker, dial socket.Outcome) *graph.Report {
 	t.Helper()
 	u := uid
@@ -108,6 +121,66 @@ func TestF09_Engine(t *testing.T) {
 		}
 	}
 	assertSkipped(t, rep, graph.StageTCP)
+}
+
+// With --trace, a live trace that shows the packet dropped upgrades the static
+// nftables match from `likely` to `confirmed`, and records trace evidence.
+func TestF08_TraceConfirms(t *testing.T) {
+	tr := &stubTrace{verdict: "drop", captured: true}
+	u := uid
+	rep, err := engine.Run(context.Background(), engine.Options{
+		Target:   graph.Target{Host: addr, Port: port},
+		Context:  graph.Context{UID: uid, Privileged: true, Trace: true},
+		ProbeUID: &u,
+		Exec: sys.NewReplay(map[string]sys.Result{
+			routeGetKey(): {Stdout: []byte(`[{"dst":"10.8.0.20","dev":"wg0","prefsrc":"10.8.0.2"}]`)},
+		}),
+		Dialer:   fakeDialer{socket.Outcome{Timeout: true}},
+		Resolver: fakeResolver{[]string{addr}},
+		WGDump:   okWG{}, NFT: stubNFT{nftDrop()}, MTU: okMTU{}, Trace: tr,
+		Now: fakeClock(),
+	})
+	if err != nil {
+		t.Fatalf("engine.Run: %v", err)
+	}
+	scoreLike(t, rep, graph.VerdictBroken, graph.StageNFTables, "NFT_DROP")
+	if rep.RootCause.Confidence != graph.ConfidenceConfirmed {
+		t.Errorf("confidence = %q, want confirmed (trace drop)", rep.RootCause.Confidence)
+	}
+	if tr.sawFlow == nil || tr.sawFlow.DPort != port || tr.sawFlow.DstIP != addr {
+		t.Errorf("tracer saw flow %+v, want dst %s dport %d", tr.sawFlow, addr, port)
+	}
+	var traced bool
+	for _, e := range rep.Evidence {
+		if e.Source == "nft-trace" {
+			traced = true
+		}
+	}
+	if !traced {
+		t.Error("expected nft-trace evidence in the report")
+	}
+}
+
+// If the trace captures nothing (or not a drop), the match stays `likely`.
+func TestF08_TraceInconclusiveStaysLikely(t *testing.T) {
+	tr := &stubTrace{verdict: "", captured: false}
+	u := uid
+	rep, _ := engine.Run(context.Background(), engine.Options{
+		Target:   graph.Target{Host: addr, Port: port},
+		Context:  graph.Context{UID: uid, Privileged: true, Trace: true},
+		ProbeUID: &u,
+		Exec: sys.NewReplay(map[string]sys.Result{
+			routeGetKey(): {Stdout: []byte(`[{"dst":"10.8.0.20","dev":"wg0","prefsrc":"10.8.0.2"}]`)},
+		}),
+		Dialer:   fakeDialer{socket.Outcome{Timeout: true}},
+		Resolver: fakeResolver{[]string{addr}},
+		WGDump:   okWG{}, NFT: stubNFT{nftDrop()}, MTU: okMTU{}, Trace: tr,
+		Now: fakeClock(),
+	})
+	scoreLike(t, rep, graph.VerdictBroken, graph.StageNFTables, "NFT_DROP")
+	if rep.RootCause.Confidence != graph.ConfidenceLikely {
+		t.Errorf("confidence = %q, want likely (trace captured nothing)", rep.RootCause.Confidence)
+	}
 }
 
 // Earliest wins: wg is broken AND a firewall drop exists downstream. The wg

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/mtu"
@@ -88,11 +90,22 @@ func runCheck(cfg checkConfig) (*graph.Report, error) {
 		defer cancel()
 	}
 
-	// --trace: sweep any trace table a crashed run left behind (dead PID). Live
-	// trace capture + the confirmed-verdict upgrade is pending (docs/deviations.md
-	// NFT-TRACE-01); pathwhy still changes NO system state here.
+	// --trace: enable live nft trace confirmation. Sweep any trace table a crashed
+	// run left behind, and guarantee our own table is deleted on exit AND on
+	// SIGINT/SIGTERM, so no trace table ever survives the run.
+	var tracer nft.TraceConfirmer
 	if cfg.trace {
-		_ = nft.Tracer{Exec: exec, PID: os.Getpid()}.SweepStale(parent)
+		tr := nft.Tracer{Exec: exec, PID: os.Getpid(), Dialer: socket.NetDialer{}}
+		_ = tr.SweepStale(parent)
+		defer tr.Delete(context.Background())
+		sigc := make(chan os.Signal, 1)
+		signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
+		go func() {
+			<-sigc
+			tr.Delete(context.Background())
+			os.Exit(exitInternal)
+		}()
+		tracer = tr
 	}
 
 	return engine.Run(parent, engine.Options{
@@ -114,6 +127,7 @@ func runCheck(cfg checkConfig) (*graph.Report, error) {
 		WGDump: wireguard.Collector{Exec: exec},
 		NFT:    nft.Collector{Exec: exec},
 		MTU:    mtu.Collector{Pinger: mtu.ExecPinger{Exec: exec}},
+		Trace:  tracer,
 	})
 }
 

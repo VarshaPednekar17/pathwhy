@@ -3,6 +3,7 @@ package nft
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/VarshaPednekar17/pathwhy/internal/graph"
@@ -148,4 +149,68 @@ type recordExec struct{ calls []string }
 func (r *recordExec) Run(_ context.Context, name string, args ...string) (sys.Result, error) {
 	r.calls = append(r.calls, sys.Key(name, args...))
 	return sys.Result{}, nil
+}
+
+// Begin creates the table, an early output chain, and a mark-only rule — and
+// adds no accept or drop of its own.
+func TestTraceBegin(t *testing.T) {
+	rec := &recordExec{}
+	err := Tracer{Exec: rec, PID: 4242}.Begin(context.Background(), Flow{DstIP: "10.8.0.20", DPort: 5432})
+	if err != nil {
+		t.Fatalf("Begin: %v", err)
+	}
+	want := []string{
+		"nft add table inet pathwhy_trace_4242",
+		"nft add chain inet pathwhy_trace_4242 trace { type filter hook output priority -300; policy accept; }",
+		"nft add rule inet pathwhy_trace_4242 trace ip daddr 10.8.0.20 tcp dport 5432 meta nftrace set 1",
+	}
+	if len(rec.calls) != len(want) {
+		t.Fatalf("Begin issued %v, want %v", rec.calls, want)
+	}
+	for i := range want {
+		if rec.calls[i] != want[i] {
+			t.Errorf("cmd[%d] = %q, want %q", i, rec.calls[i], want[i])
+		}
+	}
+	for _, c := range rec.calls {
+		if strings.HasSuffix(c, " drop") || strings.HasSuffix(c, " accept") || strings.Contains(c, " reject") {
+			t.Errorf("trace setup must not add a verdict of its own: %q", c)
+		}
+	}
+}
+
+// An IPv6 target uses `ip6 daddr`.
+func TestTraceBeginIPv6(t *testing.T) {
+	rec := &recordExec{}
+	_ = Tracer{Exec: rec, PID: 7}.Begin(context.Background(), Flow{DstIP: "2001:db8::20", DPort: 443})
+	last := rec.calls[len(rec.calls)-1]
+	if !strings.Contains(last, "ip6 daddr 2001:db8::20") {
+		t.Errorf("IPv6 rule = %q, want ip6 daddr", last)
+	}
+}
+
+func TestParseTraceVerdict(t *testing.T) {
+	drop := "trace id 3e8f inet filter output packet: ip daddr 10.8.0.20 tcp dport 5432\n" +
+		"trace id 3e8f inet filter output rule tcp dport 5432 counter drop (verdict drop)\n"
+	accept := "trace id 11 inet filter output rule ct state new accept (verdict accept)\n"
+	reject := "trace id 22 inet filter output rule tcp dport 443 reject (verdict drop)\n" +
+		"trace id 22 inet filter output rule tcp dport 443 reject\n"
+	both := drop + accept // a drop outranks an accept seen for the same capture
+
+	cases := []struct {
+		name, in, want string
+	}{
+		{"drop", drop, "drop"},
+		{"accept", accept, "accept"},
+		{"reject", reject, "reject"},
+		{"drop-outranks-accept", both, "drop"},
+		{"nothing traced", "no trace here\n", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := ParseTraceVerdict(c.in); got != c.want {
+				t.Errorf("ParseTraceVerdict = %q, want %q", got, c.want)
+			}
+		})
+	}
 }

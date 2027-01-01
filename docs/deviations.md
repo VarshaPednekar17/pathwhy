@@ -143,20 +143,22 @@ observed, impact, proposed fix.
   1300-MTU path that drops frag-needed, add it as a fixture, and correct the
   parser + this note if it differs.
 
-### NFT-TRACE-01 — `--trace` live capture is deferred; static detection ships
+### NFT-TRACE-01 — `--trace` live capture needs root; parsing is fixture-tested
 
 - **Date:** 2027-01-01
-- **What ships:** the nftables collector reads `nft -j list ruleset` and reports a
-  matching drop/reject at `likely` (without --trace a match is at most
-  `likely`). F08 scores correct at `likely`. The Tracer lifecycle
-  (`pathwhy_trace_<pid>` naming, dead-PID stale sweep, always-delete) is
-  implemented and unit-tested.
-- **What is deferred:** creating the live trace table, reading `nft monitor trace`
-  for the probe's 5-tuple, and upgrading the verdict to `confirmed`. Until then,
-  `--trace` only sweeps stale tables from crashed runs and **creates no table**,
-  so pathwhy changes NO system state and nothing can be left behind after SIGINT
-  or SIGTERM (the done-check holds by construction). The confirmed-verdict upgrade
-  is a focused follow-up.
-- **Action when wired:** add `Tracer.Begin` (table + nftrace rule for the 5-tuple)
-  and a `nft monitor trace` verdict parser behind an interface with recorded
-  fixtures, and register the signal-safe delete in the CLI.
+- **What ships:** without `--trace` the nftables collector reads
+  `nft -j list ruleset` and reports a matching drop/reject at `likely`. With
+  `--trace` it creates `inet pathwhy_trace_<pid>` (an early output chain whose one
+  rule marks the probe flow with `meta nftrace set 1` and adds no verdict of its
+  own), sends one SYN while watching `nft monitor trace`, parses the terminal
+  verdict, deletes the table, and — on a traced drop/reject — upgrades the finding
+  to `confirmed`. The table is deleted on return, on a deferred path, and from a
+  SIGINT/SIGTERM handler; stale tables from a crashed run are swept at startup. So
+  no trace table survives the run.
+- **Design assumption awaiting the VM:** the live `nft monitor trace` invocation
+  and the nft command syntax (`meta nftrace set 1`, priority `-300`) are exercised
+  only with root and a real nft. The verdict parser (`ParseTraceVerdict`) and the
+  table-setup commands (`Tracer.Begin`) are unit-tested against recorded output
+  through `sys.Exec`, and the confidence upgrade is unit-tested with a fake
+  confirmer, so the logic is proven without root; only the live kernel behaviour
+  is confirmed in the lab.

@@ -14,7 +14,7 @@ func cmdSnapshot(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 	}
-	fmt.Fprintln(stderr, "pathwhy snapshot: not implemented yet (Task 12)")
+	fmt.Fprintln(stderr, "pathwhy snapshot: not implemented yet")
 	return errNotImplemented
 }
 
@@ -25,7 +25,7 @@ func cmdDiff(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 	}
-	fmt.Fprintln(stderr, "pathwhy diff: not implemented yet (Task 13)")
+	fmt.Fprintln(stderr, "pathwhy diff: not implemented yet")
 	return errNotImplemented
 }
 
