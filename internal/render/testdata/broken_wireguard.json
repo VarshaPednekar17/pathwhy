@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "target": {
+    "host": "db.corp.example",
+    "port": 5432
+  },
+  "context": {
+    "uid": 1000,
+    "pid": null,
+    "privileged": true,
+    "trace": false
+  },
+  "verdict": "broken",
+  "root_cause": {
+    "stage": "wireguard",
+    "code": "WG_NO_ALLOWED_IP",
+    "confidence": "confirmed",
+    "summary": "10.8.0.20 is not in any peer's AllowedIPs on wg0",
+    "evidence": [
+      "e3",
+      "e4",
+      "e5"
+    ],
+    "suggestion": "add 10.8.0.20/32 to the peer's AllowedIPs"
+  },
+  "stages": [
+    {
+      "id": "proxy",
+      "status": "ok",
+      "summary": "none applies"
+    },
+    {
+      "id": "dns",
+      "status": "ok",
+      "summary": "10.8.0.20 via 10.8.0.1 (wg0)"
+    },
+    {
+      "id": "route",
+      "status": "ok",
+      "summary": "dev wg0, table main"
+    },
+    {
+      "id": "wireguard",
+      "status": "broken",
+      "summary": "10.8.0.20 is not in any peer's AllowedIPs on wg0"
+    },
+    {
+      "id": "nftables",
+      "status": "skipped"
+    },
+    {
+      "id": "mtu",
+      "status": "skipped"
+    },
+    {
+      "id": "tcp",
+      "status": "skipped"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "e3",
+      "kind": "state",
+      "source": "route",
+      "detail": "route selects wg0"
+    },
+    {
+      "id": "e4",
+      "kind": "state",
+      "source": "wireguard",
+      "detail": "wg0 AllowedIPs: 10.8.0.1/32, 10.9.0.0/24"
+    },
+    {
+      "id": "e5",
+      "kind": "probe",
+      "source": "socket",
+      "detail": "probe send failed: ENOKEY"
+    }
+  ],
+  "secondary": [],
+  "warnings": [],
+  "duration_ms": 840
+}

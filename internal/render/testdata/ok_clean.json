@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "target": {
+    "host": "db.corp.example",
+    "port": 5432
+  },
+  "context": {
+    "uid": 1000,
+    "pid": 4242,
+    "privileged": true,
+    "trace": false
+  },
+  "verdict": "ok",
+  "root_cause": null,
+  "stages": [
+    {
+      "id": "proxy",
+      "status": "ok",
+      "summary": "none applies"
+    },
+    {
+      "id": "dns",
+      "status": "ok",
+      "summary": "10.8.0.20 via 10.8.0.1 (wg0)"
+    },
+    {
+      "id": "route",
+      "status": "ok",
+      "summary": "dev wg0, table main"
+    },
+    {
+      "id": "wireguard",
+      "status": "ok",
+      "summary": "handshake fresh, 1 peer"
+    },
+    {
+      "id": "nftables",
+      "status": "ok",
+      "summary": "no matching drop"
+    },
+    {
+      "id": "mtu",
+      "status": "ok",
+      "summary": "1420 ok to 1420"
+    },
+    {
+      "id": "tcp",
+      "status": "ok",
+      "summary": "connect ok in 12ms"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "e1",
+      "kind": "probe",
+      "source": "socket",
+      "detail": "connect ok in 12ms"
+    }
+  ],
+  "secondary": [],
+  "warnings": [
+    {
+      "stage": "wireguard",
+      "code": "WG_PEER_NO_HANDSHAKE",
+      "summary": "second peer has no handshake (unused by target)"
+    }
+  ],
+  "duration_ms": 210
+}

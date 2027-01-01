@@ -1,0 +1,94 @@
+# lab/expected.yaml — expected lab results, keyed <CASE>.<field>.
+#
+# This file is the scoring oracle. It is read ONLY by the scorer (lab/score),
+# NEVER by the pathwhy binary. Do not change an expected value, a fault, or a
+# threshold to make a case pass (spec §0); if the kernel disagrees with the
+# spec, record it in docs/deviations.md instead.
+#
+# Flat dotted keys keep this valid YAML and trivial to parse. Fields:
+#   <CASE>.kind     control | fault
+#   <CASE>.verdict  ok | broken | inconclusive
+#   <CASE>.stage    expected root-cause stage (empty for controls)
+#   <CASE>.code     expected finding code (empty for controls)
+#
+# A fault case is correct when verdict+stage+code match and confidence is
+# confirmed or likely. A control is correct when verdict is ok.
+
+schema_version: 1
+
+# --- healthy controls ---
+C01.kind: control
+C01.verdict: ok
+C01.stage: ""
+C01.code: ""
+
+C03.kind: control
+C03.verdict: ok
+C03.stage: ""
+C03.code: ""
+
+C04.kind: control
+C04.verdict: ok
+C04.stage: ""
+C04.code: ""
+
+C05.kind: control
+C05.verdict: ok
+C05.stage: ""
+C05.code: ""
+
+# --- faults ---
+F01.kind: fault
+F01.verdict: broken
+F01.stage: proxy
+F01.code: PROXY_UNREACHABLE
+
+
+F02.kind: fault
+F02.verdict: broken
+F02.stage: dns
+F02.code: DNS_HOSTS_OVERRIDE
+
+F03.kind: fault
+F03.verdict: broken
+F03.stage: dns
+F03.code: DNS_SERVER_UNREACHABLE
+
+# F04 (DNS_SPLIT_MISROUTE) skips by default in the netns lab: systemd-resolved is
+# not drivable per-netns (docs/deviations.md RESOLVED-01). Its detection is proven
+# by the recorded-fixture unit test. These values apply only on a PWLAB_RESOLVED=1
+# host prepared so the probe's resolved view matches the lab links.
+F04.kind: fault
+F04.verdict: broken
+F04.stage: dns
+F04.code: DNS_SPLIT_MISROUTE
+
+F05.kind: fault
+F05.verdict: broken
+F05.stage: route
+F05.code: ROUTE_BLACKHOLE
+
+F06.kind: fault
+F06.verdict: broken
+F06.stage: wireguard
+F06.code: WG_NO_ALLOWED_IP
+
+F07.kind: fault
+F07.verdict: broken
+F07.stage: wireguard
+F07.code: WG_NO_HANDSHAKE
+
+F08.kind: fault
+F08.verdict: broken
+F08.stage: nftables
+F08.code: NFT_DROP
+
+F09.kind: fault
+F09.verdict: broken
+F09.stage: mtu
+F09.code: PMTU_BLACKHOLE
+
+F10.kind: fault
+F10.verdict: broken
+F10.stage: tcp
+F10.code: TCP_REFUSED

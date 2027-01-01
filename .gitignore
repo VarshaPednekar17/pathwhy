@@ -1,0 +1,75 @@
+# ---- build output ----
+/pathwhy
+/dist/
+*.test
+/lab/.bin/
+
+# ---- test / coverage artifacts ----
+coverage.out
+coverage.html
+*.cover
+profile.out
+
+# ---- Go ----
+# (module cache / GOPATH live outside the repo; nothing to ignore here)
+
+# ---- local-only design spec (never published) ----
+pathwhy-spec.md
+
+# ---- lab artifacts (generated per run; may reveal host/network state) ----
+/lab/report.json
+/lab/report.md
+/lab/*.log
+/lab/runs/
+/lab/.state/
+
+# =====================================================================
+# Confidential / sensitive — never commit. These can carry host names,
+# addresses, routes, credentials or key material.
+# =====================================================================
+
+# Snapshots & diffs (pathwhy snapshot output; contain local network state)
+*.snapshot.json
+/snapshots/
+good.json
+bad.json
+before.json
+after.json
+
+# Secrets & key material
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*.psk
+*privatekey*
+*preshared*
+.env
+.env.*
+secrets/
+/lab/**/keys/
+wg*.conf
+
+# Firewall / packet traces & captures
+*.pcap
+*.pcapng
+*trace*.json
+/traces/
+
+# Internal / confidential notes (keep out of the public repo)
+/internal-notes/
+*.internal.md
+*.confidential.md
+CONFIDENTIAL*
+
+# ---- python (lab helpers) ----
+__pycache__/
+*.pyc
+
+# ---- editor / os ----
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/

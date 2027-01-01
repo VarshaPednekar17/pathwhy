@@ -1,0 +1,13 @@
+pathwhy  db.corp.example:5432  (uid 1000)
+
+  ok       proxy      none applies
+  ok       dns        10.8.0.20 via 10.8.0.1 (wg0)
+  ok       route      dev wg0, table main
+  BROKEN   wireguard  10.8.0.20 is not in any peer's AllowedIPs on wg0
+  skipped  nftables, mtu, tcp
+
+BROKEN at wireguard [confirmed]  WG_NO_ALLOWED_IP
+  evidence  route selects wg0
+  evidence  wg0 AllowedIPs: 10.8.0.1/32, 10.9.0.0/24
+  evidence  probe send failed: ENOKEY
+  try       add 10.8.0.20/32 to the peer's AllowedIPs

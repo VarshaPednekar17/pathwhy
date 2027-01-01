@@ -1,0 +1,11 @@
+pathwhy  10.8.0.20:5432  (uid 0)
+
+  ok       proxy      none applies
+  ok       dns        literal address
+  ok       route      dev eth0, table main
+  unknown  nftables   needs CAP_NET_ADMIN to read ruleset
+  ok       mtu        1500 ok to 1500
+  BROKEN   tcp        connect timed out
+  skipped  wireguard
+
+INCONCLUSIVE  last stage known to work: route

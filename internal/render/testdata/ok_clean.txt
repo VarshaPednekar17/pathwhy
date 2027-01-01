@@ -1,0 +1,12 @@
+pathwhy  db.corp.example:5432  (uid 1000, pid 4242)
+
+  ok       proxy      none applies
+  ok       dns        10.8.0.20 via 10.8.0.1 (wg0)
+  ok       route      dev wg0, table main
+  ok       wireguard  handshake fresh, 1 peer
+  ok       nftables   no matching drop
+  ok       mtu        1420 ok to 1420
+  ok       tcp        connect ok in 12ms
+
+OK  path works (with warnings)
+  warn      wireguard: second peer has no handshake (unused by target)

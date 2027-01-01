@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pathwhy.dev/schema/check.schema.json",
+  "title": "pathwhy check result",
+  "description": "Output of `pathwhy check --json`. schema_version 1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "target",
+    "context",
+    "verdict",
+    "root_cause",
+    "stages",
+    "evidence",
+    "secondary",
+    "warnings",
+    "duration_ms"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "port"],
+      "properties": {
+        "host": { "type": "string", "minLength": 1 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uid", "pid", "privileged", "trace"],
+      "properties": {
+        "uid": { "type": "integer", "minimum": 0 },
+        "pid": { "type": ["integer", "null"], "minimum": 0 },
+        "privileged": { "type": "boolean" },
+        "trace": { "type": "boolean" }
+      }
+    },
+    "verdict": { "enum": ["ok", "broken", "inconclusive"] },
+    "root_cause": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/finding" }]
+    },
+    "last_ok_stage": { "$ref": "#/$defs/stage" },
+    "stages": { "type": "array", "items": { "$ref": "#/$defs/stageResult" } },
+    "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "secondary": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } },
+    "duration_ms": { "type": "integer", "minimum": 0 }
+  },
+  "$defs": {
+    "stage": {
+      "enum": ["context", "proxy", "dns", "route", "wireguard", "nftables", "mtu", "tcp"]
+    },
+    "status": {
+      "enum": ["ok", "broken", "degraded", "unknown", "skipped"]
+    },
+    "confidence": { "enum": ["confirmed", "likely", "suspected"] },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "source", "detail"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["state", "probe"] },
+        "source": { "type": "string" },
+        "detail": { "type": "string" }
+      }
+    },
+    "stageResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/stage" },
+        "status": { "$ref": "#/$defs/status" },
+        "summary": { "type": "string" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "code", "confidence", "summary", "evidence", "suggestion"],
+      "properties": {
+        "stage": { "$ref": "#/$defs/stage" },
+        "code": { "type": "string", "minLength": 1 },
+        "confidence": { "$ref": "#/$defs/confidence" },
+        "summary": { "type": "string" },
+        "evidence": { "type": "array", "items": { "type": "string" } },
+        "suggestion": { "type": "string" }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "code", "summary"],
+      "properties": {
+        "stage": { "$ref": "#/$defs/stage" },
+        "code": { "type": "string" },
+        "summary": { "type": "string" }
+      }
+    }
+  }
+}
