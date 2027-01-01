@@ -12,6 +12,7 @@ import (
 
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/mtu"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/nft"
+	"github.com/VarshaPednekar17/pathwhy/internal/collect/nm"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/proxy"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/resolve"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/socket"
@@ -128,6 +129,7 @@ func runCheck(cfg checkConfig) (*graph.Report, error) {
 		NFT:    nft.Collector{Exec: exec},
 		MTU:    mtu.Collector{Pinger: mtu.ExecPinger{Exec: exec}},
 		Trace:  tracer,
+		NM:     nm.DBusNM{},
 	})
 }
 

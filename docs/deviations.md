@@ -162,3 +162,17 @@ observed, impact, proposed fix.
   through `sys.Exec`, and the confidence upgrade is unit-tested with a fake
   confirmer, so the logic is proven without root; only the live kernel behaviour
   is confirmed in the lab.
+
+### NM-01 — NetworkManager D-Bus traversal is a design assumption
+
+- **Date:** 2027-01-01
+- **What ships:** an annotation-only collector that reads active NetworkManager
+  profiles over the system D-Bus and explains where the DNS, default-route and
+  MTU settings on the egress device came from. It produces no verdict; a missing
+  NetworkManager service is reported as unavailable and annotates nothing.
+- **Design assumption awaiting a VM checklist:** the exact D-Bus traversal
+  (`ActiveConnections` → `Connection.Active.{Id,Devices,Connection}` → device
+  `IpInterface` and `Settings.Connection.GetSettings`) is exercised only against a
+  live NetworkManager. The `Annotate` logic is unit-tested with fixtures and a
+  fake reader, so the annotation is proven without D-Bus; only the live property
+  names are confirmed on a NetworkManager host.

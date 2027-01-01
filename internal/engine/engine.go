@@ -17,6 +17,7 @@ import (
 
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/mtu"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/nft"
+	"github.com/VarshaPednekar17/pathwhy/internal/collect/nm"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/proxy"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/resolve"
 	"github.com/VarshaPednekar17/pathwhy/internal/collect/route"
@@ -53,6 +54,10 @@ type Options struct {
 	// Trace, set only with --trace, confirms a static nftables match against a
 	// live packet trace, upgrading the finding from `likely` to `confirmed`.
 	Trace nft.TraceConfirmer
+
+	// NM, optional, annotates where DNS/route/MTU settings on the egress device
+	// come from. It adds context only; it never produces a verdict.
+	NM nm.Reader
 
 	Now func() time.Time
 }
@@ -181,6 +186,16 @@ func diagnoseDownstream(ctx context.Context, o Options, ev *evidenceBuilder, rep
 		return
 	}
 	stages[graph.StageRoute] = okStage(graph.StageRoute, rinfo.Detail)
+
+	// NetworkManager annotation (context only, no verdict): explain where the
+	// settings on the egress device came from. Absent service → nothing to add.
+	if o.NM != nil {
+		if st, ok, _ := o.NM.Read(ctx); ok {
+			for _, it := range nm.Annotate(st, rinfo.Dev) {
+				ev.add(it.Kind, it.Source, it.Detail)
+			}
+		}
+	}
 
 	// --- wireguard (only if the route egresses a usable wg device) ----------
 	wgOnPath := false

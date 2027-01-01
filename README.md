@@ -187,7 +187,7 @@ cmd/pathwhy            CLI entry point (dispatch, check, version, exit codes)
 internal/graph         data model: stages, evidence, findings, report
 internal/render        text + JSON renderers
 internal/sys           Exec interface + recorded-output replay
-internal/collect/…     proxy, resolve (DNS), route, wireguard, nft, mtu, socket
+internal/collect/…     proxy, resolve (DNS), route, wireguard, nft, mtu, socket, nm
 internal/engine        probe context, collection, earliest-broken selection
 schema/                JSON Schema for check output
 lab/                   ip netns fault lab: topology, scenarios, scorer
