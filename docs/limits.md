@@ -20,7 +20,10 @@ confident guess.
 - **A reachable proxy is not diagnosed past.** When an applicable `*_proxy` points
   at a proxy that is reachable, the target beyond it is reported untested
   (`PROXY_TARGET_UNTESTED` warning) rather than probed through the proxy.
-- **`snapshot` / `diff` are not implemented yet.**
+- **`diff` lists changed objects and marks those on the target's path**, but it
+  does not re-derive a full before/after verdict — a stored snapshot holds
+  configuration, not a live probe result. A change marked `related` is a
+  relevance hint, not proof of cause.
 
 ## Privileges and identity
 

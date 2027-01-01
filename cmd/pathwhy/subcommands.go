@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -118,15 +119,127 @@ func parseSnapshotArgs(args []string, stdout io.Writer) (snapshotConfig, error) 
 	return cfg, nil
 }
 
+type diffConfig struct {
+	before, after string
+	target        string
+	json          bool
+}
+
 func cmdDiff(args []string, stdout, stderr io.Writer) int {
-	for _, a := range args {
-		if a == "-h" || a == "--help" {
-			fmt.Fprint(stdout, "usage: pathwhy diff BEFORE [AFTER] [--target HOST:PORT] [--json]\n")
+	cfg, herr := parseDiffArgs(args, stdout)
+	if herr != nil {
+		if herr == errHelpShown {
 			return exitOK
 		}
+		fmt.Fprintf(stderr, "pathwhy diff: %v\n", herr)
+		return exitUsage
 	}
-	fmt.Fprintln(stderr, "pathwhy diff: not implemented yet")
-	return errNotImplemented
+
+	before, err := snapshot.Load(cfg.before)
+	if err != nil {
+		fmt.Fprintf(stderr, "pathwhy diff: %v\n", err)
+		return exitUsage // unreadable snapshot
+	}
+
+	var after *snapshot.Snapshot
+	var incomplete []string
+	if cfg.after != "" {
+		after, err = snapshot.Load(cfg.after)
+		if err != nil {
+			fmt.Fprintf(stderr, "pathwhy diff: %v\n", err)
+			return exitUsage
+		}
+	} else {
+		// No AFTER: compare against live state.
+		proxyEnv, _, _ := proxy.ResolveEnv(proxy.OSProc{}, nil, os.Getenv("SUDO_UID"), proxy.EnvMap(os.Environ()))
+		after, err = snapshot.Build(context.Background(), snapshot.Deps{
+			Exec: sys.NewExec(), Resolved: resolve.DBusResolved{}, NM: nm.DBusNM{},
+			ProxyEnv: proxyEnv, Host: hostInfo(),
+		})
+		if err != nil {
+			fmt.Fprintf(stderr, "pathwhy diff: %v\n", err)
+			return exitInternal
+		}
+		incomplete = unavailableCollectors(after)
+	}
+
+	d := snapshot.Diff(before, after, cfg.target, incomplete)
+
+	if cfg.json {
+		b, err := snapshot.MarshalDiff(d)
+		if err != nil {
+			fmt.Fprintf(stderr, "pathwhy diff: %v\n", err)
+			return exitInternal
+		}
+		stdout.Write(b)
+	} else {
+		fmt.Fprint(stdout, snapshot.RenderText(d))
+	}
+
+	switch {
+	case d.Changed():
+		return exitBroken // "changes found"
+	case len(d.Incomplete) > 0:
+		return exitInconclusive // "comparison incomplete"
+	default:
+		return exitOK // "no meaningful change"
+	}
+}
+
+func parseDiffArgs(args []string, stdout io.Writer) (diffConfig, error) {
+	var cfg diffConfig
+	var positional []string
+	needVal := func(i *int) (string, error) {
+		if *i+1 >= len(args) {
+			return "", fmt.Errorf("flag %q needs a value", args[*i])
+		}
+		*i++
+		return args[*i], nil
+	}
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; a {
+		case "-h", "--help":
+			fmt.Fprint(stdout, "usage: pathwhy diff BEFORE [AFTER] [--target HOST:PORT] [--json]\n")
+			return cfg, errHelpShown
+		case "--json":
+			cfg.json = true
+		case "--target":
+			v, err := needVal(&i)
+			if err != nil {
+				return cfg, err
+			}
+			if _, _, err := parseHostPort(v); err != nil {
+				return cfg, err
+			}
+			cfg.target = v
+		default:
+			if len(a) > 0 && a[0] == '-' {
+				return cfg, fmt.Errorf("unknown flag %q", a)
+			}
+			positional = append(positional, a)
+		}
+	}
+	if len(positional) < 1 || len(positional) > 2 {
+		return cfg, fmt.Errorf("expected BEFORE [AFTER], got %d arguments", len(positional))
+	}
+	cfg.before = positional[0]
+	if len(positional) == 2 {
+		cfg.after = positional[1]
+	}
+	return cfg, nil
+}
+
+// unavailableCollectors lists the collectors a live snapshot could not read, so
+// a diff against live state reports what it could not compare.
+func unavailableCollectors(s *snapshot.Snapshot) []string {
+	var out []string
+	for name, status := range s.Collectors {
+		if status != "ok" {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // hostInfo reads the kernel release and distro name from the usual files. It is

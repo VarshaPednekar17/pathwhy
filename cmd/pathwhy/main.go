@@ -2,8 +2,7 @@
 // TCP service, shows the evidence, and says how sure it is.
 //
 // This file is the CLI skeleton: subcommand dispatch, `version`, and
-// exit-code discipline. check/snapshot/diff parse their arguments but are not
-// implemented yet (later tasks).
+// exit-code discipline for check, snapshot and diff.
 package main
 
 import (
@@ -21,9 +20,6 @@ const (
 	exitUsage        = 3 // usage error (either command)
 	exitInternal     = 4 // internal error
 )
-
-// errNotImplemented is returned by stub subcommands during early tasks.
-const errNotImplemented = exitInternal
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))

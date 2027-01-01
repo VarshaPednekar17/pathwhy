@@ -21,6 +21,18 @@ func Marshal(s *Snapshot) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// MarshalDiff renders a diff result as JSON, without HTML escaping.
+func MarshalDiff(d DiffResult) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(d); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 // Write saves the snapshot to path with mode 0600 (it may carry redacted proxy
 // settings and network topology). A 0600 create-or-truncate keeps it private.
 func Write(path string, s *Snapshot) error {

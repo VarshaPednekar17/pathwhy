@@ -92,10 +92,18 @@ stage degrades to `unknown` when missing.
 ```
 pathwhy check HOST:PORT [--json] [--uid N] [--pid N] [--trace]
                         [--scheme http|https] [--timeout 5s] [--deadline 20s] [-v]
+pathwhy snapshot [-o FILE] [--target HOST:PORT]... [--pid N]
+pathwhy diff BEFORE [AFTER] [--target HOST:PORT] [--json]
 pathwhy version
 ```
 
 IPv6 literals use `[addr]:port`.
+
+`snapshot` captures the local network configuration to a private (0600) JSON file
+— links, ip rules and routes, WireGuard peers, the nftables ruleset, DNS and
+proxy settings — with volatile fields stripped and no secrets. `diff` compares
+two snapshots (or one against live state) and lists what changed, marking the
+changes that touch the target's path.
 
 | Flag | Meaning |
 |---|---|
@@ -146,7 +154,9 @@ to be piped into other tooling.
   probe packet and upgrades it to `confirmed`; that is the only path that touches
   system state, and the mark-only trace table it creates is removed on every exit,
   including SIGINT/SIGTERM.
-- **`snapshot` / `diff` are not implemented yet.**
+- **`diff` lists changed objects and marks those on the target's path; it does
+  not re-derive a full before/after verdict** (that needs a live probe, which a
+  stored snapshot does not hold).
 - **MTU probing needs ICMP.** If ICMP is filtered end-to-end the MTU stage is
   `unknown`, never a guess.
 - **Address-family selection** (`-4` / `-6`) is accepted but not yet applied.

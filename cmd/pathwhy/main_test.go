@@ -66,7 +66,9 @@ func TestRunExitCodes(t *testing.T) {
 		{"snapshot help", []string{"snapshot", "--help"}, exitOK},
 		{"snapshot bad flag", []string{"snapshot", "--nope"}, exitUsage},
 		{"snapshot bad target", []string{"snapshot", "--target", "host:99999"}, exitUsage},
-		{"diff unimplemented", []string{"diff", "before.json"}, exitInternal},
+		{"diff help", []string{"diff", "--help"}, exitOK},
+		{"diff no args", []string{"diff"}, exitUsage},
+		{"diff unreadable snapshot", []string{"diff", "/nonexistent/before.json"}, exitUsage},
 	}
 	for _, c := range cases {
 		out.Reset()
