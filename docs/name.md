@@ -10,9 +10,10 @@ unclaimed). The only collision is that two unrelated projects already use
 `pathwhy` as a **repo name** under their own owners, in different problem
 domains. Neither blocks us, but the bare word is not distinctive.
 
-Recommendation: keep `pathwhy` for v1, publish under an owned org
-(`github.com/pathwhy/pathwhy` is the natural home if we claim the handle).
-Revisit only if we later want a unique, ungoogleable name.
+Recommendation: keep `pathwhy` for v1. It is published under the owner's own
+account at `github.com/VarshaPednekar17/pathwhy`. Revisit only if we later want a
+unique, ungoogleable name; the unclaimed `pathwhy` handle remains available if a
+dedicated org is ever preferred.
 
 ## Findings
 
@@ -47,6 +48,7 @@ the repo level, not the handle or package level.
 
 ## Decision
 
-Proceeding with `pathwhy` as the working name. Module path placeholder:
-`github.com/pathwhy/pathwhy` (single string, trivially rewritable if the owner
-changes). Update this file and `go.mod` if the name or owner is finalized.
+Proceeding with `pathwhy` as the working name. The module path is
+`github.com/VarshaPednekar17/pathwhy` (matching the published repository), so
+`go install github.com/VarshaPednekar17/pathwhy/cmd/pathwhy@latest` works. Update
+this file and `go.mod` together if the name or owner ever changes.
