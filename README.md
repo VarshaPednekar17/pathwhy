@@ -55,7 +55,9 @@ For each stage it reads the relevant local state (through `ip`, `getent`,
 systemd-resolved over D-Bus, `wg`, `nft`, `ping`) and, once, opens a real socket
 to the target. It then reports the **earliest** broken stage as the root cause
 and marks every later stage `skipped` — a downstream symptom (a TCP timeout
-caused by a missing WireGuard route, say) never masquerades as the cause.
+caused by a missing WireGuard route, say) never masquerades as the cause. Where
+NetworkManager manages the egress device, it also annotates where that device's
+DNS, default-route and MTU settings came from — context only, never a verdict.
 
 Every verdict carries:
 
@@ -202,6 +204,7 @@ internal/render        text + JSON renderers
 internal/sys           Exec interface + recorded-output replay
 internal/collect/…     proxy, resolve (DNS), route, wireguard, nft, mtu, socket, nm
 internal/engine        probe context, collection, earliest-broken selection
+internal/snapshot      local-state capture, normalization, and diff
 schema/                JSON Schema for check output
 lab/                   ip netns fault lab: topology, scenarios, scorer
 docs/                  architecture, diagrams, limits, deviations

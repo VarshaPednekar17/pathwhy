@@ -33,9 +33,10 @@ flowchart TB
     run --> resolve["collect/resolve<br/>hosts · resolv.conf · resolved (D-Bus) · direct query"]
     run --> route["collect/route<br/>ip -j route get"]
     run --> wg["collect/wireguard<br/>wg show dump"]
-    run --> nft["collect/nft<br/>nft -j list ruleset"]
+    run --> nft["collect/nft<br/>nft -j list ruleset · optional live --trace"]
     run --> mtu["collect/mtu<br/>DF ping probes"]
     run --> socket["collect/socket<br/>TCP connect → errno"]
+    run -. annotate .-> nm["collect/nm<br/>NetworkManager D-Bus · annotation only, no verdict"]
 
     proxy --> exec["internal/sys.Exec<br/>real os/exec · ReplayExec in tests"]
     resolve --> exec
@@ -44,6 +45,8 @@ flowchart TB
     nft --> exec
     mtu --> exec
     socket --> dial["socket.Dialer<br/>real net.Dialer · fake in tests"]
+    nm --> dbus["D-Bus (system bus)<br/>resolved · NetworkManager · faked in tests"]
+    resolve --> dbus
 
     run --> model["internal/graph<br/>Report: stages, evidence, findings, verdict"]
     model --> render["render<br/>text / --json"]
@@ -59,7 +62,36 @@ flowchart TB
   one; collectors for later stages are not even run, so a downstream symptom
   never becomes the reported cause.
 - A missing tool, service or permission makes a stage `unknown` (with the
-  reason) rather than crashing the run or reporting a false `ok`.
+  reason) rather than crashing the run or reporting a false `ok`. An unreadable
+  route, for example, is rendered `unknown`, never a false `ok`.
+- `collect/nm` adds no verdict: it annotates the egress device with where its
+  DNS, default-route and MTU settings came from. With `--trace`, `collect/nft`
+  additionally runs a live `nft monitor trace` of the probe packet to upgrade a
+  matched drop/reject from `likely` to `confirmed`.
+
+## Snapshot and diff
+
+Two subcommands capture and compare local network state, reusing the same
+collectors and the proxy-URL redaction the diagnosis path uses.
+
+```mermaid
+flowchart LR
+    snap["pathwhy snapshot<br/>0600 deterministic JSON"] --> norm["normalize<br/>strip counters/handles/lifetimes · drop secrets"]
+    norm --> before[("before.json")]
+    norm --> after[("after.json")]
+    before --> diff["pathwhy diff<br/>BEFORE [AFTER]"]
+    after --> diff
+    live["live state<br/>(same collectors)"] -. "diff BEFORE (no AFTER)" .-> diff
+    diff --> changes["changes: add / remove / modify<br/>those on the target's path marked related"]
+```
+
+- A snapshot records links, ip rules and routes, WireGuard peers, the nftables
+  ruleset, DNS, NetworkManager and (redacted) proxy settings. Volatile fields —
+  counters, handshake times, lifetimes, handles — are normalized out, so two
+  snapshots of unchanged state are byte-identical, and no secret is written.
+- `diff` compares two snapshots, or one snapshot against live state, and lists
+  what changed; changes touching the target's path are marked `related` as a
+  relevance hint, not a re-derived verdict.
 
 ## What each layer diagnoses
 
@@ -86,6 +118,13 @@ A successful probe overrides suspicious state, except the MTU black-hole rule
 dropped). Exit codes map from the verdict: `ok`→0, `broken` (confirmed/likely)→1,
 `inconclusive`→2.
 
+**Capping for an unreadable upstream.** A finding is capped from `confirmed` to
+`likely` when an earlier stage on the path is `unknown` and could itself explain
+the symptom — the evidence no longer isolates this stage as the sole cause. The
+exception is a self-proving failure: a TCP refusal (an RST from the peer) is
+direct kernel proof that the packet reached the service, so it stays `confirmed`
+even when an upstream stage is unknown.
+
 ## Lab coverage
 
 Each fault and control is scored in a disposable VM (see
@@ -102,4 +141,13 @@ flowchart LR
     fw["F08"] --> n["nftables / NFT_DROP"]
     mtuf["F09"] --> m["mtu / PMTU_BLACKHOLE"]
     tcpf["F10"] --> t["tcp / TCP_REFUSED"]
+```
+
+Two **compound** scenarios inject a second, downstream fault on top of a primary
+one, and score that the engine still reports the *earliest* cause:
+
+```mermaid
+flowchart LR
+    c1["F05F10<br/>blackhole route + closed port"] --> r2["route / ROUTE_BLACKHOLE<br/>(route beats tcp)"]
+    c2["F03F08<br/>dead nameserver + firewall drop"] --> d2["dns / DNS_SERVER_UNREACHABLE<br/>(dns beats nftables)"]
 ```
