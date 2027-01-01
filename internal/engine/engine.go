@@ -1,11 +1,10 @@
 // Package engine probes the connection, collects state, and assembles the
-// verdict (spec §3). As of Task 5 it wires the probe context, the proxy, route
-// and socket collectors, and a minimal resolver, and selects a root cause for
-// the cases those collectors can explain (proxy unreachable, route dead-ends,
-// TCP refusals). The dns/wireguard/nft/mtu collectors and the full confidence
-// rules land in later tasks; until then the engine stays honest and returns
-// `inconclusive` whenever a stage it cannot yet inspect could explain the
-// symptom (spec §3 rule 7).
+// verdict. It wires the probe context and the proxy, DNS, route, WireGuard,
+// nftables, MTU and socket collectors, walks the path in causal order, and
+// reports the earliest broken stage as the root cause. When a stage it cannot
+// inspect could explain the symptom it stays honest and returns `inconclusive`
+// rather than guessing, and it caps a finding's confidence at `likely` when an
+// earlier stage could not be inspected.
 package engine
 
 import (
@@ -271,6 +270,7 @@ func finalize(rep *graph.Report, stages map[graph.Stage]graph.StageResult,
 
 	f := *finding
 	f.Evidence = evIDs
+	capForUnknownUpstream(rep, stages, &f)
 	// Everything after the root cause is a symptom we deliberately do not probe.
 	for _, s := range graph.CanonicalStages {
 		if stageAfter(s, rootStage) {
@@ -287,6 +287,30 @@ func finalize(rep *graph.Report, stages map[graph.Stage]graph.StageResult,
 			Stage: graph.StageTCP, Code: sres.Code, Confidence: graph.ConfidenceLikely,
 			Summary: sres.Detail + " (symptom of the " + string(rootStage) + " fault)", Evidence: []string{sockEv},
 		}}
+	}
+}
+
+// capForUnknownUpstream lowers a `confirmed` finding to `likely` when a stage
+// strictly before the root cause could not be inspected: an unreadable upstream
+// stage might be the real cause, so we must not claim certainty. A self-proving
+// symptom reached through the path (a TCP refusal) does not go through here, so
+// its `confirmed` stands. The uncertainty is recorded as a warning.
+func capForUnknownUpstream(rep *graph.Report, stages map[graph.Stage]graph.StageResult, f *graph.Finding) {
+	if f.Confidence != graph.ConfidenceConfirmed {
+		return
+	}
+	for _, s := range graph.CanonicalStages {
+		if !stageAfter(f.Stage, s) { // keep only stages before the root cause
+			continue
+		}
+		if sr, ok := stages[s]; ok && sr.Status == graph.StatusUnknown {
+			f.Confidence = graph.ConfidenceLikely
+			rep.Warnings = append(rep.Warnings, graph.Warning{
+				Stage: s, Code: "UPSTREAM_UNKNOWN",
+				Summary: fmt.Sprintf("%s could not be inspected and might explain the symptom; confidence capped at likely", s),
+			})
+			return
+		}
 	}
 }
 
@@ -324,7 +348,7 @@ func addEvidence(ev *evidenceBuilder, items []graph.EvItem) []string {
 
 // resolverDNS adapts a minimal Resolver to the DNS Checker interface: it just
 // resolves the host and marks the DNS stage ok, or inconclusive on failure. Used
-// when Options.DNS is not set (keeps Task 3-era callers working).
+// when Options.DNS is not set (keeps Resolver-only callers working).
 type resolverDNS struct{ r resolve.Resolver }
 
 func (d resolverDNS) Check(ctx context.Context, t graph.Target) resolve.DNSResult {

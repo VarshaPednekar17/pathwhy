@@ -92,3 +92,14 @@ F10.kind: fault
 F10.verdict: broken
 F10.stage: tcp
 F10.code: TCP_REFUSED
+
+# --- compound cases: scored on reporting the EARLIEST fault as root cause ---
+F05F10.kind: fault
+F05F10.verdict: broken
+F05F10.stage: route
+F05F10.code: ROUTE_BLACKHOLE
+
+F03F08.kind: fault
+F03F08.verdict: broken
+F03F08.stage: dns
+F03F08.code: DNS_SERVER_UNREACHABLE
