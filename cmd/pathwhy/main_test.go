@@ -63,7 +63,9 @@ func TestRunExitCodes(t *testing.T) {
 		{"check help", []string{"check", "--help"}, exitOK},
 		// A valid `check` now runs the engine (network/exec) — exercised in the
 		// engine tests with injected deps, not here.
-		{"snapshot unimplemented", []string{"snapshot"}, exitInternal},
+		{"snapshot help", []string{"snapshot", "--help"}, exitOK},
+		{"snapshot bad flag", []string{"snapshot", "--nope"}, exitUsage},
+		{"snapshot bad target", []string{"snapshot", "--target", "host:99999"}, exitUsage},
 		{"diff unimplemented", []string{"diff", "before.json"}, exitInternal},
 	}
 	for _, c := range cases {
