@@ -83,9 +83,12 @@ or from a clone:
 CGO_ENABLED=0 go build -o pathwhy ./cmd/pathwhy
 ```
 
-Requires Go 1.26+ to build. Runtime dependencies are the standard Linux tools it
-shells out to (`ip`, `getent`, `wg`, `nft`, `ping`); each is optional and its
-stage degrades to `unknown` when missing.
+`scripts/build-release.sh` produces stripped, fully static `linux/amd64` and
+`linux/arm64` binaries (no CGo, no shared libraries) that run on a fresh Debian,
+Ubuntu or Fedora without any runtime install.
+
+Requires Go 1.26+ to build. The commands it shells out to (`ip`, `getent`, `wg`,
+`nft`, `ping`) are each optional; a missing one degrades its stage to `unknown`.
 
 ## Usage
 

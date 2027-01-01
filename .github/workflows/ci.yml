@@ -33,6 +33,9 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+      - name: go mod verify
+        run: go mod verify
+
       - name: build
         run: go build ./...
 
@@ -43,3 +46,23 @@ jobs:
         run: |
           go run ./cmd/pathwhy version
           go run ./cmd/pathwhy --help
+
+  release-build:
+    name: static build (amd64, arm64)
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          check-latest: true
+      - name: build static binaries
+        run: ./scripts/build-release.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pathwhy-binaries
+          path: dist/pathwhy-linux-*
