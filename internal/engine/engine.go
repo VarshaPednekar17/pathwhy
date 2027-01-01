@@ -185,7 +185,13 @@ func diagnoseDownstream(ctx context.Context, o Options, ev *evidenceBuilder, rep
 		}
 		return
 	}
-	stages[graph.StageRoute] = okStage(graph.StageRoute, rinfo.Detail)
+	// A route we could not determine (e.g. `ip` missing, or an odd failure) is
+	// `unknown`, never a false `ok`: an unreadable route could itself be the fault.
+	if rinfo.Outcome == route.OutcomeUnknown {
+		stages[graph.StageRoute] = unknownStage(graph.StageRoute, rinfo.Detail)
+	} else {
+		stages[graph.StageRoute] = okStage(graph.StageRoute, rinfo.Detail)
+	}
 
 	// NetworkManager annotation (context only, no verdict): explain where the
 	// settings on the egress device came from. Absent service → nothing to add.
