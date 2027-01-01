@@ -28,9 +28,9 @@ type ContextInput struct {
 //   - Without privilege (euid != 0) we cannot drop to a different --uid for the
 //     socket connect, so that probe runs as the current user; only the route
 //     lookup honors the requested UID (via the uid argument). A per-uid nftables
-//     skuid rule therefore may not be reproduced — relevant from Task 8 on.
-//   - --pid here only sets the reported pid; taking proxy env / UID from that
-//     process is Task 5.
+//     skuid rule therefore may not be reproduced.
+//   - --pid here only sets the reported pid; the proxy environment is sourced
+//     from that process by the proxy collector.
 func ResolveContext(in ContextInput) (graph.Context, *int, []graph.Warning) {
 	var warnings []graph.Warning
 	uid := in.RealUID

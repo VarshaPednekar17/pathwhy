@@ -117,7 +117,7 @@ func scoreLike(t *testing.T, rep *graph.Report, verdict graph.Verdict, stage gra
 	}
 }
 
-// --- the Task 3 lab cases ----------------------------------------------------
+// --- baseline lab cases ------------------------------------------------------
 
 // F05: ip rule sends the target to a blackhole table -> route / ROUTE_BLACKHOLE.
 func TestF05_RouteBlackhole(t *testing.T) {

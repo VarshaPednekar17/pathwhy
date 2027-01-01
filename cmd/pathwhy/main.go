@@ -1,7 +1,7 @@
 // Command pathwhy finds the first broken stage between a Linux process and a
 // TCP service, shows the evidence, and says how sure it is.
 //
-// This file is the Task 0 CLI skeleton: subcommand dispatch, `version`, and
+// This file is the CLI skeleton: subcommand dispatch, `version`, and
 // exit-code discipline. check/snapshot/diff parse their arguments but are not
 // implemented yet (later tasks).
 package main

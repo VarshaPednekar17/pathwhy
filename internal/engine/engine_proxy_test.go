@@ -88,7 +88,7 @@ func TestProxyReachableTargetUntested(t *testing.T) {
 }
 
 // assertOutputHasNoCreds renders the report both ways and fails if any
-// credential appears. This is the Task 5 done-check: no creds in text or JSON.
+// credential appears: the redaction boundary holds in both text and JSON.
 func assertOutputHasNoCreds(t *testing.T, rep *graph.Report) {
 	t.Helper()
 	jsonOut, err := render.JSON(rep)

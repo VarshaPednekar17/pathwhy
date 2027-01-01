@@ -1,10 +1,10 @@
 // Package resolve turns the target host into addresses the way applications see
 // it, via `getent ahosts` behind the sys.Exec interface.
 //
-// This is the MINIMAL resolver needed by Task 3 (socket/route need an address).
-// The full DNS collector — resolved over D-Bus, per-link servers, split-DNS
-// misrouting, direct server probes, and the DNS_* findings — is Task 6. This
-// package only turns a name into addresses (or passes through a literal IP).
+// This is the MINIMAL resolver (socket/route need an address). The full DNS
+// collector — resolved over D-Bus, per-link servers, split-DNS misrouting,
+// direct server probes, and the DNS_* findings — lives in dns.go. This package
+// only turns a name into addresses (or passes through a literal IP).
 package resolve
 
 import (

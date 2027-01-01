@@ -11,10 +11,9 @@
 #
 # MUST be run as root, in a DISPOSABLE VM or CI runner. It changes network state.
 #
-# NOTE (milestone 1): the pathwhy engine is not built yet, so `check` does not
-# emit a verdict. This harness therefore validates TEARDOWN HYGIENE (the Task 1
-# done-check). Scoring C01 PASS needs the engine (Task 3+); until then the score
-# line reports "engine not ready" while the harness itself stays green.
+# The harness builds the namespaces, injects one scenario, runs `pathwhy check
+# --json` inside the client namespace, scores the verdict against expected.yaml,
+# and validates TEARDOWN HYGIENE: no namespace may be left behind.
 
 set -euo pipefail
 
@@ -163,6 +162,6 @@ log "report -> $REPORT"
 log "harness: $([[ $harness_fail -eq 0 ]] && echo "CLEAN ($REPEAT/$REPEAT no leftovers)" || echo "FAIL ($harness_fail iterations leaked)")"
 log "scoring: $score_pass/$REPEAT passed$([[ $score_skip -gt 0 ]] && echo " ($score_skip skipped)" || echo '')"
 
-# Exit status reflects the Task 1 done-check: teardown hygiene.
+# Exit status reflects teardown hygiene.
 [[ $harness_fail -eq 0 ]] || exit 1
 exit 0

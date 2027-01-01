@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lab/spikes/resolved_spike.sh — Task 4 spike: can the lab run a PRIVATE
+# lab/spikes/resolved_spike.sh — spike: can the lab run a PRIVATE
 # systemd-resolved that inside-the-lab queries reach, instead of leaking to the
 # host's resolved? (spec §4, "The resolved problem".)
 #
