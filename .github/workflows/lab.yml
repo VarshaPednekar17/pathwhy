@@ -65,3 +65,24 @@ jobs:
           done
           [ "$fail" -eq 0 ] || { echo "lab failed"; exit 1; }
           echo "lab: all scenarios passed with no namespace leaks"
+
+      - name: live --trace upgrade (nft monitor trace)
+        run: |
+          export PATHWHY_BIN="$PWD/lab/.bin/pathwhy"
+          sudo -E env "PATH=$PATH" PATHWHY_BIN="$PATHWHY_BIN" \
+            bash lab/integration/trace_live.sh
+
+  dbus-adapters:
+    name: live D-Bus adapters (resolved, NetworkManager)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Run in a clean, systemd-free container so the script can own its own
+      # dbus-daemon, systemd-resolved and NetworkManager without fighting the
+      # runner's system bus. --privileged is needed to start the daemons and
+      # create a managed device.
+      - name: run live adapter checks
+        run: |
+          docker run --rm --privileged -v "$PWD:/src:ro" golang:1.26-bookworm \
+            bash -c 'cp -a /src /work && cd /work && lab/integration/dbus_live.sh'
