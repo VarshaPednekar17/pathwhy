@@ -84,12 +84,14 @@ func applySettings(ctx context.Context, sc dbus.BusObject, p *Profile) {
 		if variantBool(v4["never-default"]) {
 			p.NeverDefault = true
 		}
+		p.DNS = append(p.DNS, variantStrings(v4["dns-data"])...)
 	}
 	if v6, ok := settings["ipv6"]; ok {
 		p.IPv6IgnoreAutoDNS = variantBool(v6["ignore-auto-dns"])
 		if variantBool(v6["never-default"]) {
 			p.NeverDefault = true
 		}
+		p.DNS = append(p.DNS, variantStrings(v6["dns-data"])...)
 	}
 	// MTU lives under the device-type setting (e.g. 802-3-ethernet).
 	for _, sect := range settings {
@@ -104,6 +106,13 @@ func applySettings(ctx context.Context, sc dbus.BusObject, p *Profile) {
 func variantBool(v dbus.Variant) bool {
 	b, _ := v.Value().(bool)
 	return b
+}
+
+// variantStrings reads a D-Bus "as". NetworkManager exposes the human-readable
+// DNS servers under the "dns-data" key (the legacy "dns" key is packed uint32).
+func variantStrings(v dbus.Variant) []string {
+	s, _ := v.Value().([]string)
+	return s
 }
 
 func variantUint(v dbus.Variant) int {
