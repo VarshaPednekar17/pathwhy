@@ -22,6 +22,11 @@ C01.verdict: ok
 C01.stage: ""
 C01.code: ""
 
+C02.kind: control
+C02.verdict: ok
+C02.stage: ""
+C02.code: ""
+
 C03.kind: control
 C03.verdict: ok
 C03.stage: ""

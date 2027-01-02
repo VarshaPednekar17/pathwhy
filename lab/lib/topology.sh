@@ -118,11 +118,11 @@ build_wireguard() {
 
   # client peer = server, reachable at the server underlay; route whole overlay
   nsx "$NS_C" wg set wg0 peer "$spub" endpoint "$SERVER_UL:$WG_PORT" \
-      persistent-keepalive 5 allowed-ips "$WG_NET/24"
+      persistent-keepalive 5 allowed-ips "$WG_NET.0/24"
   # server peer = client
   nsx "$NS_S" wg set wg0 peer "$cpub" allowed-ips "$WG_CLIENT/32"
 
-  nsx "$NS_C" ip addr add "$WG_CLIENT/24" dev wg0
+  nsx "$NS_C" ip addr add "$WG_CLIENT/32" dev wg0
   nsx "$NS_S" ip addr add "$WG_SERVER/24" dev wg0
   # service address as an extra /32 on the server's wg0
   nsx "$NS_S" ip addr add "$WG_SERVICE/32" dev wg0
@@ -131,7 +131,7 @@ build_wireguard() {
   nsx "$NS_S" ip link set wg0 up
 
   # client reaches the overlay via wg0
-  nsx "$NS_C" ip route add "$WG_NET/24" dev wg0
+  nsx "$NS_C" ip route add "$WG_NET.0/24" dev wg0
 }
 
 # start the TCP echo service on the server, bound to the service address

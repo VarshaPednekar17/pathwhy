@@ -10,8 +10,9 @@ SCENARIO_ID="F07"
 
 scenario_inject() {
   nsx "$NS_R" nft add table inet pwlab
-  nsx "$NS_R" nft add chain inet pwlab fwd '{ type filter hook forward priority 0; policy accept; }'
-  nsx "$NS_R" nft add rule inet pwlab fwd udp dport "$WG_PORT" drop
+  # Chain name avoids nft's reserved 'fwd' statement keyword.
+  nsx "$NS_R" nft add chain inet pwlab fwdchain '{ type filter hook forward priority 0; policy accept; }'
+  nsx "$NS_R" nft add rule inet pwlab fwdchain udp dport "$WG_PORT" drop
   # Give any existing handshake time to expire / ensure none completes.
   sleep 1
 }
