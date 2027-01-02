@@ -192,6 +192,12 @@ Two independent layers:
   sudo lab/run.sh C01 --repeat 20      # must end with no leftover namespaces
   ```
 
+  Every control, single fault and compound case is scored against an oracle on a
+  real kernel (F04 skips by default — see `docs/deviations.md`). The
+  [`lab` workflow](.github/workflows/lab.yml) runs it on a privileged runner
+  (manual or weekly), separately from the fast
+  [`ci` workflow](.github/workflows/ci.yml) so ordinary pushes stay quick.
+
 Lab accuracy is not real-world accuracy; it is a regression harness for the
 diagnosis logic.
 

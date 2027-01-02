@@ -14,9 +14,10 @@ confident guess.
   live `nft monitor trace` of the probe packet and upgrades it to `confirmed`;
   that path briefly creates a mark-only trace table (the only system change
   `pathwhy` ever makes) and deletes it on every exit path, including
-  SIGINT/SIGTERM. Its live kernel behaviour is validated in the VM lab; the
-  parsing and setup are unit-tested. See [`deviations.md`](deviations.md)
-  (NFT-TRACE-01).
+  SIGINT/SIGTERM. The **static** nftables read is validated on a real kernel (the
+  F08 fault scores `NFT_DROP`); the **live `nft monitor trace`** parsing and table
+  setup are unit-tested, but running `--trace` against a real firewall is still
+  pending. See [`deviations.md`](deviations.md) (NFT-TRACE-01).
 - **A reachable proxy is not diagnosed past.** When an applicable `*_proxy` points
   at a proxy that is reachable, the target beyond it is reported untested
   (`PROXY_TARGET_UNTESTED` warning) rather than probed through the proxy.
@@ -59,6 +60,11 @@ Resolved in `internal/engine/context.go`; surfaced as `warnings` in the output.
 
 Several collectors talk to the kernel and system services (`ip route get`,
 systemd-resolved over D-Bus, `wg`, `nft`, `ping`). Their parsing is validated
-against recorded fixtures in the unit tests; the live behaviour is confirmed in
-the VM fault lab. Assumptions still awaiting that confirmation are tracked in
-[`deviations.md`](deviations.md).
+against recorded fixtures in the unit tests, and their live behaviour is now
+confirmed by the `ip netns` fault lab on a real kernel for the route, DNS
+(`getent` + direct query), WireGuard, nftables (static read), MTU and TCP paths
+— every scored scenario passes, repeated runs included. Three behaviours are
+still awaiting live confirmation and are tracked in
+[`deviations.md`](deviations.md): the live `--trace` (`nft monitor trace`)
+upgrade, the systemd-resolved split-DNS D-Bus path (F04), and the
+NetworkManager D-Bus traversal.

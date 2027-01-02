@@ -54,40 +54,42 @@ observed, impact, proposed fix.
 
 ### ROUTE-01 — How `ip route get` reports an admin route type
 
-- **Date:** 2027-01-01 (pre-lab verification)
+- **Date:** 2027-01-01 (pre-lab verification); validated 2027-01-02.
 - **Assumed:** a blackhole/unreachable/prohibit route surfaces in `ip -j route
   get` as a JSON object with `"type": "blackhole"` (etc.) and exit 0.
-- **Status:** unverified on a real kernel. Some kernels/iproute2 versions instead
-  return an RTNETLINK **error on stderr** with a non-zero exit (e.g. "Network is
-  unreachable", "Permission denied", or EINVAL for blackhole).
-- **Handling:** `internal/collect/route` parses **both** forms — JSON `type`
-  first, then a stderr classifier (`classifyStderr`). F05 expects
-  `ROUTE_BLACKHOLE`; if the real lab shows blackhole arriving as EINVAL on
-  stderr, the stderr branch already maps it, but the mapping is a guess until
-  confirmed. There is no `ROUTE_UNREACHABLE` code, so an
-  `unreachable` route type is reported as `ROUTE_NONE`.
-- **Action when the lab runs:** capture real `ip -j route get` output for a
-  blackhole/unreachable/prohibit destination, add it as a replay fixture, and
-  correct the classifier + this note if it differs.
+- **Status:** **validated on a real kernel** (iproute2 6.1.0, Linux 7.2). The F05
+  scenario installs a blackhole route and `pathwhy` reports `ROUTE_BLACKHOLE`
+  end to end, scored correct. The collector parses **both** forms anyway — JSON
+  `type` first, then a stderr classifier (`classifyStderr`) — so a kernel that
+  reports the condition on stderr with a non-zero exit is still handled. There is
+  no `ROUTE_UNREACHABLE` code, so an `unreachable` route type is reported as
+  `ROUTE_NONE`.
+- **Note:** validation was in a privileged Linux container over the host kernel
+  (real `ip`, real netns), equivalent to a VM for this purpose. The
+  prohibit/unreachable variants are not yet separately scored.
 
 
 ### CI-ENV-01 — Hosted CI may lack WireGuard / netns privileges
 
-- **Date:** 2027-01-01 (pre-verification)
+- **Date:** 2027-01-01 (pre-verification); updated 2027-01-02.
 - **Assumed:** CI can run the `ip netns` lab (namespaces, veth, WireGuard,
   nftables) on a privileged runner.
-- **Status:** unverified. GitHub-hosted `ubuntu-latest` runners often allow
-  `ip netns` and `nftables`, but the `wireguard` kernel module and some
-  netns operations can be restricted depending on the runner image.
-- **Guardrail (agreed):** if hosted CI cannot run the lab with the required
-  privileges, we **document that here and keep the lab as-is** — we do NOT
-  remove WireGuard, drop namespace isolation, or otherwise weaken the lab to
-  make CI pass. The unit/fixture tests run in hosted CI; the privileged lab
-  runs in a disposable VM or a self-hosted/privileged runner.
-- **Proposed fix (if confirmed):** gate the lab job behind a self-hosted or
-  privileged runner (or a VM step), and keep hosted CI to build + vet + unit
-  tests. Fill in the observed failure (module load error, permission denied,
-  etc.) once the runner is exercised in a later task.
+- **Status:** the **full lab is validated on a real kernel** — all controls
+  (C01–C05), all single faults (F01–F03, F05–F10) and both compound cases
+  (F05F10, F03F08) score correct with no namespace leaks, repeated runs included,
+  in a privileged Linux container over the host kernel (real `ip`/`wg`/`nft`,
+  WireGuard module loaded). F04 skips by default (RESOLVED-01). The remaining
+  question is only whether a **GitHub-hosted** `ubuntu-latest` runner exposes the
+  same: `ip netns` and `nftables` are normally allowed, but the `wireguard`
+  module load depends on the runner image.
+- **How it is wired:** `.github/workflows/lab.yml` runs the lab on
+  `ubuntu-latest` under `sudo` (manual `workflow_dispatch` and a weekly cron),
+  kept out of the fast `ci` workflow so pushes stay quick. It loads the
+  `wireguard` module and runs each scenario at `--repeat 3`.
+- **Guardrail:** if a hosted runner cannot load WireGuard or create namespaces,
+  we **keep the lab as-is and record it here** — we do NOT remove WireGuard, drop
+  namespace isolation, or otherwise weaken the lab to make a runner pass. Fill in
+  the observed failure once the hosted `lab` workflow is first exercised.
 
 ### DNS-01 — Live DNS/resolved behaviour is a design assumption until the lab confirms it
 
@@ -99,10 +101,14 @@ observed, impact, proposed fix.
   diagnosis logic (F02 `DNS_HOSTS_OVERRIDE`, F03 `DNS_SERVER_UNREACHABLE`, F04
   `DNS_SPLIT_MISROUTE`, `DNS_NXDOMAIN`) is covered by fakes/recorded fixtures and
   does not depend on a live resolver.
-- **Status:** the diagnosis logic is unit-verified. The two real adapters are
-  exercised only against a live resolver (the VM lab), so their exact D-Bus
-  property shapes (`DNS` as `a(iay)`, `Domains` as `a(sb)`) and miekg rcode
-  handling are unconfirmed here.
+- **Status:** the diagnosis logic is unit-verified, and the `getent` and direct
+  `miekg` query paths are now **validated on a real kernel** (2027-01-02): F02
+  (`DNS_HOSTS_OVERRIDE`, via the per-netns hosts file) and F03
+  (`DNS_SERVER_UNREACHABLE`, via a real direct A query to a dead nameserver) both
+  score correct. The **resolved D-Bus adapter remains unconfirmed** — its exact
+  property shapes (`DNS` as `a(iay)`, `Domains` as `a(sb)`) are exercised only
+  against a live resolver, which the netns lab cannot present (F04 skips; see
+  RESOLVED-01 below).
 - **F04 / RESOLVED-01 interaction:** `DNS_SPLIT_MISROUTE` needs systemd-resolved's
   per-link view over the **system** D-Bus bus, which is **not** network-namespaced.
   A pathwhy probe inside the client netns therefore talks to the *host's* resolved,
@@ -136,12 +142,19 @@ observed, impact, proposed fix.
   LOCAL interface MTU (not a path signal). The black-hole rule (small replies,
   large vanish repeatedly, no frag-needed) and the ICMP-filtered ⇒ `unknown`
   case live in `internal/collect/mtu` and are unit-tested with a fake Pinger.
-- **Status:** the diagnosis logic is unit-verified; the exact `ping` wording and
-  exit behaviour across distros/busybox are unconfirmed here. The collector runs
-  even when TCP connect succeeds (handshakes are small), by design.
-- **Action when the lab runs:** capture real `ping -M do` output for a clamped
-  1300-MTU path that drops frag-needed, add it as a fixture, and correct the
-  parser + this note if it differs.
+- **Status:** **validated on a real kernel** (iputils `ping`, Linux 7.2,
+  2027-01-02). The F09 scenario clamps a downstream link to MTU 1300 and drops
+  the ICMP frag-needed replies; small packets and the TCP handshake get through
+  while large DF probes vanish, and `pathwhy` reports `PMTU_BLACKHOLE`, scored
+  correct. The collector runs even when TCP connect succeeds, by design.
+- **Fixed during validation — WireGuard egress MTU:** on a WireGuard egress
+  (`wg0` MTU 1420) a DF probe larger than the interface MTU makes `ping` print
+  `local error: message too long` (EMSGSIZE) and exit non-zero — the kernel
+  refuses to emit it rather than it vanishing on the path. The collector was
+  misreading that as a black hole; it now treats "message too long" as a local
+  egress-MTU cap (`PingResult.LocalLimit`) and reports the stage `ok`, since TCP
+  and PMTUD adapt to the interface MTU. The real-output parse is now covered by
+  a unit test, and the healthy WireGuard controls (C01–C05) score `ok`.
 
 ### NFT-TRACE-01 — `--trace` live capture needs root; parsing is fixture-tested
 
@@ -155,13 +168,17 @@ observed, impact, proposed fix.
   to `confirmed`. The table is deleted on return, on a deferred path, and from a
   SIGINT/SIGTERM handler; stale tables from a crashed run are swept at startup. So
   no trace table survives the run.
-- **Design assumption awaiting the VM:** the live `nft monitor trace` invocation
-  and the nft command syntax (`meta nftrace set 1`, priority `-300`) are exercised
-  only with root and a real nft. The verdict parser (`ParseTraceVerdict`) and the
-  table-setup commands (`Tracer.Begin`) are unit-tested against recorded output
-  through `sys.Exec`, and the confidence upgrade is unit-tested with a fake
-  confirmer, so the logic is proven without root; only the live kernel behaviour
-  is confirmed in the lab.
+- **Partially validated (2027-01-02):** the **static** path is validated on a
+  real kernel (nftables 1.0.9) — F08 installs a real drop rule and `pathwhy`
+  reports `NFT_DROP` from `nft -j list ruleset`, scored correct; creating an
+  `inet` table with an output chain at priority `-300` was also exercised directly
+  on that nft. The **live `--trace` path is still not exercised**: the fault lab
+  scores the static read, not the `nft monitor trace` confirmation. So the live
+  `nft monitor trace` invocation remains confirmed only by the unit tests — the
+  verdict parser (`ParseTraceVerdict`) and table-setup commands (`Tracer.Begin`)
+  against recorded output through `sys.Exec`, and the confidence upgrade with a
+  fake confirmer. Running `--trace` against a real firewall on a kernel is still
+  pending.
 
 ### NM-01 — NetworkManager D-Bus traversal is a design assumption
 
@@ -175,4 +192,29 @@ observed, impact, proposed fix.
   `IpInterface` and `Settings.Connection.GetSettings`) is exercised only against a
   live NetworkManager. The `Annotate` logic is unit-tested with fixtures and a
   fake reader, so the annotation is proven without D-Bus; only the live property
-  names are confirmed on a NetworkManager host.
+  names are confirmed on a NetworkManager host. The fault lab has no
+  NetworkManager, so this traversal is **not** covered by the lab run.
+
+### LAB-TOOLS-01 — tool behaviours the first real lab run surfaced
+
+- **Date:** 2027-01-02 (first real-kernel lab run)
+- **Context:** the `ip netns` lab had been syntax-checked but never run on a real
+  kernel. The first run (iproute2 6.1.0, wireguard-tools, nftables 1.0.9)
+  surfaced three places where a tool is stricter than the lab assumed. None are
+  `pathwhy` bugs; all are fixed in the lab, which still injects the same faults.
+- **`wg set … allowed-ips` needs a canonical network address.** The topology
+  passed the overlay as a 3-octet prefix (`10.x.0/24`); `wg` rejects that with
+  "Unable to parse IP address" and wants `10.x.0.0/24`. `ip route` accepts the
+  short form, so only the WireGuard call failed. Fixed in `lab/lib/topology.sh`.
+- **A `/24` on `wg0` collides with the explicit overlay route.** Giving the
+  client's `wg0` a `/24` address auto-installs a connected `/24` route, so the
+  scenario's explicit `ip route add <overlay>/24 dev wg0` then fails with
+  "File exists". The client now takes a `/32` on `wg0` (the standard
+  point-to-point WireGuard form) and keeps the explicit overlay route.
+- **`nft` rejects a chain named `fwd`.** `fwd` is a reserved statement keyword
+  (the netdev forward statement), so `nft add chain … fwd { … }` is a syntax
+  error. The F07 forward-hook chain is renamed `fwdchain`.
+- **Oracle gap:** `lab/expected.yaml` was missing the C02 control entry, so the
+  scorer had nothing to match. C02's verdict (`ok`, via a `no_proxy` exemption)
+  was confirmed on the real kernel before the entry was added — the oracle was
+  completed, not bent to fit.
