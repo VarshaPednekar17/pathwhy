@@ -1,0 +1,67 @@
+name: lab
+
+# The privileged ip netns fault lab. It needs root, loads the WireGuard kernel
+# module, and builds real namespaces with veth, WireGuard and nftables, so it is
+# kept out of the fast `ci` workflow and run on demand (or nightly). It requires
+# a runner whose kernel provides the `wireguard` module and allows `ip netns`;
+# GitHub-hosted `ubuntu-latest` normally does, but see docs/deviations.md
+# (CI-ENV-01). The lab is never weakened to make a runner pass.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  fault-lab:
+    name: privileged ip netns fault lab
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          check-latest: true
+
+      - name: install lab tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables wireguard-tools iproute2 iputils-ping
+
+      - name: load the WireGuard module
+        run: sudo modprobe wireguard
+
+      - name: build pathwhy
+        run: go build -o lab/.bin/pathwhy ./cmd/pathwhy
+
+      - name: cleanup-scoping selftest
+        run: bash lab/lib/selftest.sh
+
+      - name: run scenarios
+        run: |
+          set -uo pipefail
+          export PATHWHY_BIN="$PWD/lab/.bin/pathwhy"
+          # F04 (DNS_SPLIT_MISROUTE) skips by default in the netns lab
+          # (docs/deviations.md RESOLVED-01); it is covered by a fixture unit test.
+          cases="C01 C02 C03 C04 C05 F01 F02 F03 F05 F06 F07 F08 F09 F10 F05F10 F03F08"
+          fail=0
+          for c in $cases; do
+            echo "::group::$c"
+            out="$(sudo -E env "PATH=$PATH" PATHWHY_BIN="$PATHWHY_BIN" bash lab/run.sh "$c" --repeat 3 2>&1)"
+            echo "$out" | tail -6
+            if ! echo "$out" | grep -q 'scoring: 3/3 passed'; then
+              echo "SCENARIO $c DID NOT PASS"; fail=1
+            fi
+            if echo "$out" | grep -q 'HARNESS FAIL'; then
+              echo "HARNESS LEAK in $c"; fail=1
+            fi
+            echo "::endgroup::"
+          done
+          [ "$fail" -eq 0 ] || { echo "lab failed"; exit 1; }
+          echo "lab: all scenarios passed with no namespace leaks"
