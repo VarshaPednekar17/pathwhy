@@ -78,3 +78,20 @@ func TestLargePasses(t *testing.T) {
 		t.Fatalf("large passing should be ok, got %+v / %s", res.Finding, res.Stage.Status)
 	}
 }
+
+// The large probe exceeds this host's egress interface MTU (e.g. a WireGuard
+// wg0 at 1420): the kernel refuses to send it (EMSGSIZE) and small packets
+// pass. That is a local size cap, not a path black hole -> ok, no finding.
+func TestLargeExceedsLocalMTU(t *testing.T) {
+	res := run(fakePinger{
+		threshold: 120,
+		small:     PingResult{Replied: true},
+		large:     PingResult{LocalLimit: true}, // "message too long"
+	})
+	if res.Finding != nil {
+		t.Fatalf("a local egress-MTU cap must not be reported as a black hole: %+v", res.Finding)
+	}
+	if res.Stage.Status != graph.StatusOK {
+		t.Fatalf("stage = %s, want ok", res.Stage.Status)
+	}
+}

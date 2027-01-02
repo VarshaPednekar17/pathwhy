@@ -37,8 +37,10 @@ func (p ExecPinger) Ping(ctx context.Context, addr string, payload int, df bool)
 	case strings.Contains(out, "frag needed"), strings.Contains(out, "fragmentation needed"):
 		r.FragNeeded = true
 	case strings.Contains(out, "message too long"):
-		// Local interface MTU is smaller than the payload: not a path signal.
-		r.Err = "payload exceeds local MTU"
+		// The probe is larger than this host's egress interface MTU, so the
+		// kernel refuses to emit it (EMSGSIZE, "message too long") rather than it
+		// vanishing on the path: a local size cap, not a path black hole.
+		r.LocalLimit = true
 	}
 	if strings.Contains(out, " 0% packet loss") {
 		r.Replied = true

@@ -16,6 +16,7 @@ import (
 type PingResult struct {
 	Replied    bool
 	FragNeeded bool // an ICMP "fragmentation needed" (type 3 code 4) came back
+	LocalLimit bool // the probe exceeds this host's egress interface MTU (EMSGSIZE)
 	Err        string
 }
 
@@ -66,7 +67,7 @@ func (c Collector) Check(ctx context.Context, addr string) Result {
 		}
 	}
 
-	anyLargeReply, anyFragNeeded := false, false
+	anyLargeReply, anyFragNeeded, anyLocalLimit := false, false, false
 	for i := 0; i < c.Repeats; i++ {
 		r := c.Pinger.Ping(ctx, addr, c.Large, true)
 		if r.Replied {
@@ -75,10 +76,13 @@ func (c Collector) Check(ctx context.Context, addr string) Result {
 		if r.FragNeeded {
 			anyFragNeeded = true
 		}
+		if r.LocalLimit {
+			anyLocalLimit = true
+		}
 	}
 
 	ev := []graph.EvItem{{Kind: graph.EvidenceProbe, Source: "mtu",
-		Detail: fmt.Sprintf("DF echo to %s: %d-byte ok; %d-byte x%d reply=%v frag-needed=%v", addr, c.Small, c.Large, c.Repeats, anyLargeReply, anyFragNeeded)}}
+		Detail: fmt.Sprintf("DF echo to %s: %d-byte ok; %d-byte x%d reply=%v frag-needed=%v local-limit=%v", addr, c.Small, c.Large, c.Repeats, anyLargeReply, anyFragNeeded, anyLocalLimit)}}
 
 	switch {
 	case anyFragNeeded:
@@ -86,6 +90,12 @@ func (c Collector) Check(ctx context.Context, addr string) Result {
 		return Result{Stage: graph.StageResult{ID: graph.StageMTU, Status: graph.StatusOK, Summary: "path MTU signalled (frag-needed received)"}, Evidence: ev}
 	case anyLargeReply:
 		return Result{Stage: graph.StageResult{ID: graph.StageMTU, Status: graph.StatusOK, Summary: "large packets pass"}, Evidence: ev}
+	case anyLocalLimit && !anyLargeReply:
+		// The large probe exceeds this host's egress interface MTU, so the kernel
+		// refuses to emit it (EMSGSIZE) rather than it vanishing on the path —
+		// common on a WireGuard/tunnel egress. The egress MTU caps the packet
+		// size and the host knows it, so TCP/PMTUD adapt: not a black hole.
+		return Result{Stage: graph.StageResult{ID: graph.StageMTU, Status: graph.StatusOK, Summary: "large packets exceed the local egress MTU; no path black hole"}, Evidence: ev}
 	default:
 		// Small gets through, large vanishes every time, no frag-needed reply.
 		summary := fmt.Sprintf("%d-byte packets reach %s but %d-byte ones vanish with no frag-needed reply", c.Small, addr, c.Large)
