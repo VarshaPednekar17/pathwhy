@@ -101,14 +101,21 @@ observed, impact, proposed fix.
   diagnosis logic (F02 `DNS_HOSTS_OVERRIDE`, F03 `DNS_SERVER_UNREACHABLE`, F04
   `DNS_SPLIT_MISROUTE`, `DNS_NXDOMAIN`) is covered by fakes/recorded fixtures and
   does not depend on a live resolver.
-- **Status:** the diagnosis logic is unit-verified, and the `getent` and direct
-  `miekg` query paths are now **validated on a real kernel** (2027-01-02): F02
+- **Status:** the diagnosis logic is unit-verified; the `getent` and direct
+  `miekg` query paths are **validated on a real kernel** (2027-01-02): F02
   (`DNS_HOSTS_OVERRIDE`, via the per-netns hosts file) and F03
   (`DNS_SERVER_UNREACHABLE`, via a real direct A query to a dead nameserver) both
-  score correct. The **resolved D-Bus adapter remains unconfirmed** — its exact
-  property shapes (`DNS` as `a(iay)`, `Domains` as `a(sb)`) are exercised only
-  against a live resolver, which the netns lab cannot present (F04 skips; see
-  RESOLVED-01 below).
+  score correct. The **resolved D-Bus adapter is now also validated** against a
+  live systemd-resolved (`lab/integration/dbus_live.sh` +
+  `TestLiveResolvedLinks`): `DBusResolved.Links` reads a configured link's
+  per-link `DNS` (`a(iay)`) and `Domains` (`a(sb)`) and `RoutesName` agrees.
+- **Fixed during validation — `ListLinks` does not exist.** The adapter called
+  `org.freedesktop.resolve1.Manager.ListLinks`, which no systemd-resolved
+  provides (it was an unverified design assumption); the live Manager has only
+  `GetLink(ifindex) -> path`. The adapter now enumerates the host interfaces and
+  calls `GetLink` for each, so it had **never** worked against a real resolved
+  before this. The full F04 split-misroute *scenario* in the netns lab still
+  skips (RESOLVED-01), but the adapter it depends on is now proven.
 - **F04 / RESOLVED-01 interaction:** `DNS_SPLIT_MISROUTE` needs systemd-resolved's
   per-link view over the **system** D-Bus bus, which is **not** network-namespaced.
   A pathwhy probe inside the client netns therefore talks to the *host's* resolved,
@@ -168,17 +175,14 @@ observed, impact, proposed fix.
   to `confirmed`. The table is deleted on return, on a deferred path, and from a
   SIGINT/SIGTERM handler; stale tables from a crashed run are swept at startup. So
   no trace table survives the run.
-- **Partially validated (2027-01-02):** the **static** path is validated on a
-  real kernel (nftables 1.0.9) — F08 installs a real drop rule and `pathwhy`
-  reports `NFT_DROP` from `nft -j list ruleset`, scored correct; creating an
-  `inet` table with an output chain at priority `-300` was also exercised directly
-  on that nft. The **live `--trace` path is still not exercised**: the fault lab
-  scores the static read, not the `nft monitor trace` confirmation. So the live
-  `nft monitor trace` invocation remains confirmed only by the unit tests — the
-  verdict parser (`ParseTraceVerdict`) and table-setup commands (`Tracer.Begin`)
-  against recorded output through `sys.Exec`, and the confidence upgrade with a
-  fake confirmer. Running `--trace` against a real firewall on a kernel is still
-  pending.
+- **Validated (2027-01-02):** both paths are confirmed on a real kernel
+  (nftables 1.0.9). The **static** read is scored by F08 (`NFT_DROP` from
+  `nft -j list ruleset`). The **live `--trace`** path was exercised end to end in
+  the F08 topology: `pathwhy check <target> --trace` creates the mark-only trace
+  table, runs `nft monitor trace`, dials, and upgrades the finding to
+  `confirmed` with the evidence `live trace verdict: drop`; afterwards no
+  `pathwhy_trace_*` table is left behind. The verdict parser and table setup
+  remain unit-tested for the parse details.
 
 ### NM-01 — NetworkManager D-Bus traversal is a design assumption
 
@@ -187,13 +191,17 @@ observed, impact, proposed fix.
   profiles over the system D-Bus and explains where the DNS, default-route and
   MTU settings on the egress device came from. It produces no verdict; a missing
   NetworkManager service is reported as unavailable and annotates nothing.
-- **Design assumption awaiting a VM checklist:** the exact D-Bus traversal
-  (`ActiveConnections` → `Connection.Active.{Id,Devices,Connection}` → device
-  `IpInterface` and `Settings.Connection.GetSettings`) is exercised only against a
-  live NetworkManager. The `Annotate` logic is unit-tested with fixtures and a
-  fake reader, so the annotation is proven without D-Bus; only the live property
-  names are confirmed on a NetworkManager host. The fault lab has no
-  NetworkManager, so this traversal is **not** covered by the lab run.
+- **Validated (2027-01-02):** the full D-Bus traversal (`ActiveConnections` →
+  `Connection.Active.{Id,Devices,Connection}` → device `IpInterface` and
+  `Settings.Connection.GetSettings`) is confirmed against a live NetworkManager
+  by `lab/integration/dbus_live.sh` + `TestLiveNetworkManagerRead`: `DBusNM.Read`
+  returns the active profile's device, `ignore-auto-dns`, `never-default` and DNS
+  servers, and `Annotate` turns them into device evidence.
+- **Fixed during validation — DNS servers were never read.** `applySettings`
+  parsed `ignore-auto-dns`, `never-default` and `mtu` but never the DNS servers,
+  so `Profile.DNS` (which `Annotate` advertises as `dns=…`) was always empty. It
+  now reads the `dns-data` key (`as`, the human-readable form; the legacy `dns`
+  key is packed `au`) for both `ipv4` and `ipv6`.
 
 ### LAB-TOOLS-01 — tool behaviours the first real lab run surfaced
 

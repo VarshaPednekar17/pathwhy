@@ -14,10 +14,10 @@ confident guess.
   live `nft monitor trace` of the probe packet and upgrades it to `confirmed`;
   that path briefly creates a mark-only trace table (the only system change
   `pathwhy` ever makes) and deletes it on every exit path, including
-  SIGINT/SIGTERM. The **static** nftables read is validated on a real kernel (the
-  F08 fault scores `NFT_DROP`); the **live `nft monitor trace`** parsing and table
-  setup are unit-tested, but running `--trace` against a real firewall is still
-  pending. See [`deviations.md`](deviations.md) (NFT-TRACE-01).
+  SIGINT/SIGTERM. Both the static read and the live `--trace` upgrade are
+  validated on a real kernel: `pathwhy check --trace` against a real firewall
+  drop reports `confirmed` with a `live trace verdict: drop` and leaves no trace
+  table behind. See [`deviations.md`](deviations.md) (NFT-TRACE-01).
 - **A reachable proxy is not diagnosed past.** When an applicable `*_proxy` points
   at a proxy that is reachable, the target beyond it is reported untested
   (`PROXY_TARGET_UNTESTED` warning) rather than probed through the proxy.
@@ -59,12 +59,13 @@ Resolved in `internal/engine/context.go`; surfaced as `warnings` in the output.
   returns `inconclusive` is not yet implemented.
 
 Several collectors talk to the kernel and system services (`ip route get`,
-systemd-resolved over D-Bus, `wg`, `nft`, `ping`). Their parsing is validated
-against recorded fixtures in the unit tests, and their live behaviour is now
-confirmed by the `ip netns` fault lab on a real kernel for the route, DNS
-(`getent` + direct query), WireGuard, nftables (static read), MTU and TCP paths
-— every scored scenario passes, repeated runs included. Three behaviours are
-still awaiting live confirmation and are tracked in
-[`deviations.md`](deviations.md): the live `--trace` (`nft monitor trace`)
-upgrade, the systemd-resolved split-DNS D-Bus path (F04), and the
-NetworkManager D-Bus traversal.
+systemd-resolved over D-Bus, `wg`, `nft`, `ping`, NetworkManager over D-Bus).
+Their parsing is validated against recorded fixtures in the unit tests, and their
+live behaviour is confirmed on a real kernel: the `ip netns` fault lab covers the
+route, DNS (`getent` + direct query), WireGuard, nftables (static read **and**
+the live `--trace` upgrade), MTU and TCP paths, and a separate D-Bus harness
+(`lab/integration/dbus_live.sh`) covers the systemd-resolved and NetworkManager
+adapters against live daemons. The one thing still not exercised end to end is the
+**F04 split-DNS scenario inside the netns lab** — systemd-resolved is not
+namespaced, so that scenario skips (the resolved adapter it uses is validated
+separately). See [`deviations.md`](deviations.md) (RESOLVED-01).

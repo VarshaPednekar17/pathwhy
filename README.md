@@ -193,8 +193,10 @@ Two independent layers:
   ```
 
   Every control, single fault and compound case is scored against an oracle on a
-  real kernel (F04 skips by default — see `docs/deviations.md`). The
-  [`lab` workflow](.github/workflows/lab.yml) runs it on a privileged runner
+  real kernel (F04 skips by default — see `docs/deviations.md`), and a separate
+  harness (`lab/integration/dbus_live.sh`) checks the systemd-resolved and
+  NetworkManager D-Bus adapters against live daemons. The
+  [`lab` workflow](.github/workflows/lab.yml) runs both on a privileged runner
   (manual or weekly), separately from the fast
   [`ci` workflow](.github/workflows/ci.yml) so ordinary pushes stay quick.
 
