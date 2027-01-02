@@ -31,28 +31,49 @@ func (DBusResolved) Links(ctx context.Context) ([]Link, bool, error) {
 
 	mgr := conn.Object(resolve1Dest, dbus.ObjectPath(resolve1Path))
 
-	// Manager.GetAll returns DNS and Domains aggregated across links; we instead
-	// enumerate links to attribute servers/domains per link.
-	var linkList [][]interface{}
-	if err := mgr.CallWithContext(ctx, resolve1Manager+".ListLinks", 0).Store(&linkList); err != nil {
-		// resolved not present / method missing.
+	// resolved's Manager has no "list links" method; it exposes GetLink(ifindex)
+	// -> object path. Enumerate the host's interfaces and ask for each one's link
+	// object, which also gives us the interface name directly.
+	ifaces, err := net.Interfaces()
+	if err != nil {
 		return nil, false, err
 	}
 
 	var links []Link
-	for _, entry := range linkList {
-		if len(entry) < 3 {
+	available := false
+	for _, ifi := range ifaces {
+		var path dbus.ObjectPath
+		callErr := mgr.CallWithContext(ctx, resolve1Manager+".GetLink", 0, int32(ifi.Index)).Store(&path)
+		if callErr != nil {
+			// A name-resolution error means resolved is not on the bus at all;
+			// any other error just means this link has no resolved object.
+			if isServiceUnknown(callErr) {
+				return nil, false, callErr
+			}
+			available = true
 			continue
 		}
-		name, _ := entry[1].(string)
-		path, _ := entry[2].(dbus.ObjectPath)
-		l := Link{Name: name}
+		available = true
 		obj := conn.Object(resolve1Dest, path)
+		l := Link{Name: ifi.Name}
 		l.Servers = readLinkDNS(ctx, obj)
 		l.Domains, l.DefaultRoute = readLinkDomains(ctx, obj)
 		links = append(links, l)
 	}
-	return links, true, nil
+	return links, available, nil
+}
+
+// isServiceUnknown reports whether a D-Bus call failed because nothing owns the
+// resolved name (resolved is not running), as opposed to a per-link error.
+func isServiceUnknown(err error) bool {
+	if de, ok := err.(dbus.Error); ok {
+		switch de.Name {
+		case "org.freedesktop.DBus.Error.ServiceUnknown",
+			"org.freedesktop.DBus.Error.NameHasNoOwner":
+			return true
+		}
+	}
+	return false
 }
 
 func readLinkDNS(ctx context.Context, obj dbus.BusObject) []string {
