@@ -127,9 +127,9 @@ even when an upstream stage is unknown.
 
 ## Lab coverage
 
-Each fault and control is scored in a disposable VM (see
-[`lab-topology.md`](lab-topology.md)) and proven locally with replay tests that
-apply the exact lab scoring rule.
+Each fault and control is scored on a real kernel in a privileged VM or CI
+container (see [`lab-topology.md`](lab-topology.md)) and proven locally with
+replay tests that apply the exact lab scoring rule.
 
 ```mermaid
 flowchart LR
@@ -151,3 +151,18 @@ flowchart LR
     c1["F05F10<br/>blackhole route + closed port"] --> r2["route / ROUTE_BLACKHOLE<br/>(route beats tcp)"]
     c2["F03F08<br/>dead nameserver + firewall drop"] --> d2["dns / DNS_SERVER_UNREACHABLE<br/>(dns beats nftables)"]
 ```
+
+The `ip netns` fault lab cannot present a live systemd-resolved or
+NetworkManager (D-Bus is not network-namespaced, so F04 skips — see
+[`deviations.md`](deviations.md) RESOLVED-01). Two harnesses under
+`lab/integration/` cover those real-daemon paths directly:
+
+```mermaid
+flowchart LR
+    dl["lab/integration/dbus_live.sh"] --> a["live resolved + NetworkManager<br/>GetLink · dns-data over system D-Bus"]
+    tl["lab/integration/trace_live.sh"] --> b["live nft monitor trace in F08<br/>upgrades a drop to confirmed"]
+```
+
+The [`lab` workflow](../.github/workflows/lab.yml) runs the fault lab and
+`trace_live.sh` on a privileged runner and `dbus_live.sh` in a clean container,
+on demand and weekly, kept out of the fast `ci` workflow.

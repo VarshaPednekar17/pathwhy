@@ -193,11 +193,15 @@ Two independent layers:
   ```
 
   Every control, single fault and compound case is scored against an oracle on a
-  real kernel (F04 skips by default — see `docs/deviations.md`), and a separate
-  harness (`lab/integration/dbus_live.sh`) checks the systemd-resolved and
-  NetworkManager D-Bus adapters against live daemons. The
-  [`lab` workflow](.github/workflows/lab.yml) runs both on a privileged runner
-  (manual or weekly), separately from the fast
+  real kernel (F04 skips by default — see `docs/deviations.md`). Two further
+  real-kernel harnesses live in `lab/integration/`: `dbus_live.sh` drives live
+  systemd-resolved and NetworkManager daemons and runs the build-tagged adapter
+  tests (`go test -tags dbusintegration`) against them, and `trace_live.sh`
+  confirms the live `--trace` `nft monitor trace` upgrade in the F08 topology and
+  that it leaves no trace table behind. The
+  [`lab` workflow](.github/workflows/lab.yml) runs the fault lab plus `--trace` on
+  a privileged runner and the D-Bus harness in a clean container (manual or
+  weekly), separately from the fast
   [`ci` workflow](.github/workflows/ci.yml) so ordinary pushes stay quick.
 
 Lab accuracy is not real-world accuracy; it is a regression harness for the
@@ -215,6 +219,7 @@ internal/engine        probe context, collection, earliest-broken selection
 internal/snapshot      local-state capture, normalization, and diff
 schema/                JSON Schema for check output
 lab/                   ip netns fault lab: topology, scenarios, scorer
+lab/integration/       live-daemon harnesses: D-Bus adapters, --trace
 docs/                  architecture, diagrams, limits, deviations
 ```
 
