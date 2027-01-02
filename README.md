@@ -73,24 +73,36 @@ fingerprint is kept).
 
 ## Install
 
-A single static binary, no CGo:
+A single static binary, no CGo. Prebuilt `linux/amd64` and `linux/arm64`
+binaries are attached to each [release](../../releases); download one and verify
+its checksum:
+
+```sh
+v=v0.1.0; arch=amd64   # or arm64
+base="https://github.com/VarshaPednekar17/pathwhy/releases/download/$v"
+curl -fLO "$base/pathwhy-linux-$arch"
+curl -fLO "$base/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS      # must print: pathwhy-linux-amd64: OK
+install -m 0755 "pathwhy-linux-$arch" ~/.local/bin/pathwhy
+```
+
+With a Go toolchain (1.26+) instead:
 
 ```sh
 go install github.com/VarshaPednekar17/pathwhy/cmd/pathwhy@latest
-```
-
-or from a clone:
-
-```sh
+# or from a clone:
 CGO_ENABLED=0 go build -o pathwhy ./cmd/pathwhy
 ```
 
-`scripts/build-release.sh` produces stripped, fully static `linux/amd64` and
-`linux/arm64` binaries (no CGo, no shared libraries) that run on a fresh Debian,
-Ubuntu or Fedora without any runtime install.
+`scripts/build-release.sh` reproduces the stripped, fully static release binaries
+(no CGo, no shared libraries) and their `SHA256SUMS` locally; they run on a fresh
+Debian, Ubuntu or Fedora with no runtime install.
 
-Requires Go 1.26+ to build. The commands it shells out to (`ip`, `getent`, `wg`,
-`nft`, `ping`) are each optional; a missing one degrades its stage to `unknown`.
+The commands it shells out to (`ip`, `getent`, `wg`, `nft`, `ping`) are each
+optional; a missing one degrades its stage to `unknown`. Reading the nftables
+ruleset, WireGuard state and some routing rules needs elevated privileges — run
+under `sudo`, or grant the binary `CAP_NET_ADMIN`+`CAP_NET_RAW`; without them
+those stages report `unknown`, never a false `ok`.
 
 ## Usage
 
